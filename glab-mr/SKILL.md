@@ -1,6 +1,6 @@
 ---
 name: glab-mr
-description: "Review Merge Request on GitLab. Use this skill when the user wants to review, analyze, or comment on a GitLab merge request (MR). Triggers on mentions of MR review, merge request numbers prefixed with !, requests to check/review/look at MRs on GitLab, or phrases like 'review MR 123', 'check !456', 'what does this MR do'. Even casual references like 'look at that merge request' should trigger this skill."
+description: Review Merge Request on GitLab. Use this skill when the user wants to review, analyze, or comment on a GitLab merge request (MR). Triggers `/glab-mr <MR-number>`.
 license: Apache-2.0 (see LICENSE)
 metadata:
   source: Modified from https://github.com/cline/cline/blob/main/.clinerules/workflows/pr-review.md
@@ -41,7 +41,7 @@ If a resource links to an external issue tracker, don't attempt fetch MCP, but u
 
 ### Read Files
 
-1. From `glab mr view` command earlier, identify which files were modified in the MR.
+1. From the `glab mr diff` output earlier, identify which files were modified in the MR.
 
 2. Examine the original files in the main branch to understand the context using Read tool.
 
@@ -96,9 +96,11 @@ Leaving inline comments in code is good, but only if you have something specific
 ### Example Comments
 
 **Brief approve:**
+
 > Looks good, though we should make this generic for all providers & models at some point
 
 **Approve with detail:**
+
 > This looks great! I like how you've handled the global endpoint support - adding it to the ModelInfo interface makes total sense since it's just another capability flag.
 >
 > The filtered model list approach is clean and will be easier to maintain than hardcoding which models work with global endpoints.
@@ -106,11 +108,13 @@ Leaving inline comments in code is good, but only if you have something specific
 > Thanks for adding the docs about the limitations too.
 
 **Request changes:**
+
 > This is awesome. Thanks @scottsus.
 >
 > My main concern though - does this work for all the possible VS Code themes? We struggled with this initially which is why it's not super styled currently. Please test and share screenshots with the different themes to make sure before we can merge
 
 **Request changes with code suggestion:**
+
 > Hey, the MR looks good overall but I'm concerned about removing those timeouts. Those were probably there for a reason - VSCode's UI can be finicky with timing.
 >
 > Could you add back the timeouts after focusing the sidebar? Something like:

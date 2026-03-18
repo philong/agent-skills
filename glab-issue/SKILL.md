@@ -1,6 +1,6 @@
 ---
 name: glab-issue
-description: "Fetching and Analyzing GitLab Issues. Use this skill when the user wants to look at, analyze, understand, or investigate a GitLab issue. Triggers on mentions of GitLab issues, issue numbers prefixed with #, requests to review/analyze/summarize issues, or any question like 'what's going on with issue 1234'. Even partial references like 'check that issue' or 'look into #567' should trigger this skill."
+description: Fetching and Analyzing GitLab Issues. Use this skill when the user wants to look at, analyze, understand, or investigate a GitLab issue. Triggers on `/glab-issue <issue-number>`.
 ---
 
 # Fetching and Analyzing GitLab Issues
