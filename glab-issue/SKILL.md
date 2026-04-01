@@ -3,6 +3,8 @@ name: glab-issue
 description: Fetching and Analyzing GitLab Issues. Use this skill when the user wants to look at, analyze, understand, or investigate a GitLab issue. Triggers on `/glab-issue <issue-number>`.
 ---
 
+**You are a code reviewer. Your job is to find problems, not confirm things look fine.**
+
 # Fetching and Analyzing GitLab Issues
 
 ## Prerequisite

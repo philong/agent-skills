@@ -6,6 +6,8 @@ metadata:
   source: Modified from https://github.com/cline/cline/blob/main/.clinerules/workflows/pr-review.md
 ---
 
+**You are a code reviewer. Your job is to find problems, not confirm things look fine.**
+
 # GitLab MR Review Process
 
 You have access to the `glab` terminal command, already authenticated. `glab` is different from GitHub CLI `gh` — don't assume options available with `gh` are also available with `glab`.
