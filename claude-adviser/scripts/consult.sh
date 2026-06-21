@@ -21,8 +21,9 @@ MAX_TURNS="${CLAUDE_ADVISER_MAX_TURNS:-40}"
 FORMAT="${CLAUDE_ADVISER_FORMAT:-text}"
 
 if ! command -v claude >/dev/null 2>&1; then
-  echo "claude-adviser: 'claude' CLI not found on PATH." >&2
-  echo "  install: npm i -g @anthropic-ai/claude-code" >&2
+  echo "claude-adviser: 'claude' (Claude Code CLI) not found on PATH." >&2
+  echo "  install: curl -fsSL https://claude.ai/install.sh | bash" >&2
+  echo "  verify with: claude --version" >&2
   exit 127
 fi
 
