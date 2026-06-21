@@ -1,18 +1,18 @@
 ---
-name: claude-adviser
+name: consult-claude
 description: >-
   Ask Claude (stronger model, read-only) for a second opinion on hard problems:
   architecture/design choices, subtle bugs (races, ordering, lifecycle),
   security review, cross-file reasoning, or sanity-checking a risky plan before
   editing. Read-only — never changes files; prints analysis to stdout. Run
-  scripts/consult.sh with the question.
+  `consult-claude` with the question.
 license: MIT
 metadata:
   role: adviser
   backend: claude-code-cli
 ---
 
-# claude-adviser
+# consult-claude
 
 You (local model) do the normal work. When something needs deeper reasoning,
 shell out to Claude for advice and read the answer.
@@ -33,13 +33,15 @@ lookups. Each call costs money + time — only use when reasoning pays off.
 
 ## Run
 
-```bash
+`consult-claude` script is available on PATH.
+
+```sh
 # question + file refs (Claude reads them itself)
-scripts/consult.sh "review @src/.../DbHelper.java for thread-safety"
+consult-claude "review @src/.../DbHelper.java for thread-safety"
 
 # pipe context (diff, log, plan) on stdin
-git diff | scripts/consult.sh "does this diff break getSingleResult()?"
-scripts/consult.sh "plan: refactor X to use a sanitizer. what am I missing?" < /tmp/plan.md
+git diff | consult-claude "does this diff break getSingleResult()?"
+consult-claude "plan: refactor X to use a sanitizer. what am I missing?" < /tmp/plan.md
 ```
 
 Analysis prints to stdout. Status line goes to stderr.
@@ -57,4 +59,4 @@ Analysis prints to stdout. Status line goes to stderr.
 - Read-only by design: The adviser is instructed not to edit files. You own all edits.
 - For big inputs, use `@path` refs instead of piping (stdin capped ~10 MB).
 - A local model under-triggers skills. If you want a consult, just run
-  `scripts/consult.sh` directly.
+  `consult-claude` directly.

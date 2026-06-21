@@ -1,18 +1,18 @@
 ---
-name: gemini-adviser
+name: consult-gemini
 description: >-
   Ask Gemini (stronger model, read-only) for a second opinion on hard problems:
   architecture/design choices, subtle bugs (races, ordering, lifecycle),
   security review, cross-file reasoning, or sanity-checking a risky plan before
   editing. Read-only — never changes files; prints analysis to stdout. Run
-  scripts/consult.sh with the question.
+  `consult-gemini` with the question.
 license: MIT
 metadata:
   role: adviser
   backend: antigravity-cli
 ---
 
-# gemini-adviser
+# consult-gemini
 
 You (local model) do the normal work. When something needs deeper reasoning,
 shell out to Gemini via Google Antigravity CLI (`agy`) for advice and read the answer.
@@ -33,13 +33,15 @@ lookups. Each call costs money + time — only use when reasoning pays off.
 
 ## Run
 
-```bash
+`consult-gemini` script is available on PATH.
+
+```sh
 # question + file refs (Gemini reads them itself)
-scripts/consult.sh "review @src/.../DbHelper.java for thread-safety"
+consult-gemini "review @src/.../DbHelper.java for thread-safety"
 
 # pipe context (diff, log, plan) on stdin
-git diff | scripts/consult.sh "does this diff break getSingleResult()?"
-scripts/consult.sh "plan: refactor X to use a sanitizer. what am I missing?" < /tmp/plan.md
+git diff | consult-gemini "does this diff break getSingleResult()?"
+consult-gemini "plan: refactor X to use a sanitizer. what am I missing?" < /tmp/plan.md
 ```
 
 Analysis prints to stdout. Status line goes to stderr.
@@ -48,4 +50,4 @@ Analysis prints to stdout. Status line goes to stderr.
 
 - Read-only by design: The adviser is instructed not to edit files. You own all edits.
 - A local model under-triggers skills. If you want a consult, just run
-  `scripts/consult.sh` directly.
+  `consult-gemini` directly.
