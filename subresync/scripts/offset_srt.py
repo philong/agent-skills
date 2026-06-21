@@ -4,7 +4,6 @@ import os
 import sys
 import re
 import argparse
-from datetime import timedelta
 
 # Add shared directory to path to import subtitle_utils
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "shared")))

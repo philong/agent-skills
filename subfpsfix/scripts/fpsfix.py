@@ -25,8 +25,14 @@ KNOWN_RATIOS = [
 ]
 
 
-def match_pairs(ref, work):
-    """Greedy windowed matching with text-similarity verification."""
+def match_pairs(ref, work, min_sim=0.1):
+    """Greedy windowed matching with a coarse text-similarity guard.
+
+    Candidates within 8s whose length-based similarity is below ``min_sim`` are
+    skipped, pruning gross mismatches (song lyrics, recap text). The guard is
+    length-based so it stays language-robust; callers can pass min_sim=0 to
+    disable it when it would otherwise starve the match below the pair minimum.
+    """
     pairs = []
     j = 0
     last_diff = 0
@@ -39,13 +45,11 @@ def match_pairs(ref, work):
             wt = work[k]["start_sec"]
             wtxt = work[k]["text"]
             if abs(wt - et) < 8.0:
-                # Add text similarity heuristic to filter mismatching lines (e.g. song lyrics or recap text)
-                sim = subtitle_utils.simple_similarity(etxt, wtxt)
-                if sim < 0.35:
+                if subtitle_utils.simple_similarity(etxt, wtxt) < min_sim:
                     continue
                 diff = et - wt
                 if best_diff is None or abs(diff - last_diff) < abs(
-                    diff - last_diff
+                    best_diff - last_diff
                 ):
                     best_diff = diff
                     best_k = k
@@ -109,6 +113,16 @@ def detect(ref_path, work_path):
         return None
 
     pairs = match_pairs(ref, work)
+    if len(pairs) < 10:
+        # The similarity guard can starve the match on legitimate inputs (e.g.
+        # cross-language subs); retry without it before giving up.
+        retried = match_pairs(ref, work, min_sim=0)
+        if len(retried) > len(pairs):
+            print(
+                f"Note: similarity guard matched only {len(pairs)} pairs; "
+                f"retrying without it gave {len(retried)}."
+            )
+            pairs = retried
     if len(pairs) < 10:
         print(f"ERROR: Only matched {len(pairs)} pairs, need at least 10.")
         return None

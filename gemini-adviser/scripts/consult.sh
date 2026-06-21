@@ -15,7 +15,9 @@ set -euo pipefail
 MODEL="${GEMINI_ADVISER_MODEL:-Gemini 3.5 Flash (High)}"
 
 if ! command -v agy >/dev/null 2>&1; then
-  echo "gemini-adviser: 'agy' CLI not found on PATH." >&2
+  echo "gemini-adviser: 'agy' (Antigravity CLI) not found on PATH." >&2
+  echo "  install/configure the Antigravity CLI and ensure 'agy' is on PATH, then retry." >&2
+  echo "  verify with: agy --version" >&2
   exit 127
 fi
 

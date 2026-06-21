@@ -42,36 +42,49 @@ if __name__ == "__main__":
     ref = subtitle_utils.parse_srt(args.ref_srt)
     work = subtitle_utils.parse_srt(args.work_srt)
 
-    # Greedy matching with similarity checks
-    pairs = []
-    j = 0
-    last_diff = 0
-    for i, ref_block in enumerate(ref):
-        et = ref_block["start_sec"]
-        ets = ref_block["start_raw"]
-        etxt = ref_block["text"]
-        
-        best_diff = None
-        best_val = None
-        for k in range(j, min(j + 10, len(work))):
-            wt = work[k]["start_sec"]
-            wts = work[k]["start_raw"]
-            wtxt = work[k]["text"]
-            if abs(wt - et) < 8.0:
-                # Filter out outlier matches (e.g. intro songs or translating background signs)
-                sim = subtitle_utils.simple_similarity(etxt, wtxt)
-                if sim < 0.35:
-                    continue
-                diff = et - wt
-                if best_diff is None or abs(diff - last_diff) < abs(
-                    diff - last_diff
-                ):
-                    best_diff = diff
-                    best_val = (wt, wts, wtxt, k)
-        if best_diff is not None:
-            pairs.append((et, ets, best_diff, etxt, best_val[2]))
-            j = best_val[3] + 1
-            last_diff = best_diff
+    # Greedy matching with a coarse text-similarity guard. The guard prunes gross
+    # mismatches (intro songs, background-sign translations); being length-based it
+    # stays language-robust, and min_sim=0 disables it so it can never starve the
+    # match below the pair minimum on legitimate inputs.
+    def match_pairs(min_sim):
+        pairs = []
+        j = 0
+        last_diff = 0
+        for ref_block in ref:
+            et = ref_block["start_sec"]
+            ets = ref_block["start_raw"]
+            etxt = ref_block["text"]
+
+            best_diff = None
+            best_val = None
+            for k in range(j, min(j + 10, len(work))):
+                wt = work[k]["start_sec"]
+                wts = work[k]["start_raw"]
+                wtxt = work[k]["text"]
+                if abs(wt - et) < 8.0:
+                    if subtitle_utils.simple_similarity(etxt, wtxt) < min_sim:
+                        continue
+                    diff = et - wt
+                    if best_diff is None or abs(diff - last_diff) < abs(
+                        best_diff - last_diff
+                    ):
+                        best_diff = diff
+                        best_val = (wt, wts, wtxt, k)
+            if best_diff is not None:
+                pairs.append((et, ets, best_diff, etxt, best_val[2]))
+                j = best_val[3] + 1
+                last_diff = best_diff
+        return pairs
+
+    pairs = match_pairs(0.1)
+    if len(pairs) < 5:
+        retried = match_pairs(0)
+        if len(retried) > len(pairs):
+            print(
+                f"Note: similarity guard matched only {len(pairs)} pairs; "
+                f"retrying without it gave {len(retried)}."
+            )
+            pairs = retried
 
     if len(pairs) < 5:
         print(f"ERROR: Only matched {len(pairs)} pairs, need at least 5.")
