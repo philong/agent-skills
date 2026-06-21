@@ -16,7 +16,7 @@
 set -euo pipefail
 
 MODEL="${CLAUDE_ADVISER_MODEL:-opus}"
-TOOLS="${CLAUDE_ADVISER_TOOLS:-Read,Grep,Glob}"
+TOOLS="${CLAUDE_ADVISER_TOOLS:-Read,Grep,Glob,WebFetch,WebSearch}"
 MAX_TURNS="${CLAUDE_ADVISER_MAX_TURNS:-40}"
 FORMAT="${CLAUDE_ADVISER_FORMAT:-text}"
 

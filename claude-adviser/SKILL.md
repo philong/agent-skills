@@ -15,7 +15,8 @@ metadata:
 # claude-adviser
 
 You (local model) do the normal work. When something needs deeper reasoning,
-shell out to Claude for advice and read the answer. Claude is configured with read-only permissions.
+shell out to Claude for advice and read the answer.
+Claude is pre-configured with read-only permissions.
 
 ## Use it for
 
@@ -43,20 +44,14 @@ scripts/consult.sh "plan: refactor X to use a sanitizer. what am I missing?" < /
 
 Analysis prints to stdout. Status line goes to stderr.
 
-## Setup (once)
-
-- `claude` CLI installed (`npm i -g @anthropic-ai/claude-code`) + authenticated
-  (run `claude` once, or set `ANTHROPIC_API_KEY`). Billed separately.
-- `chmod +x ~/.pi/agent/skills/claude-adviser/scripts/consult.sh`
-
 ## Env knobs
 
-| Var                        | Default          | Use                                 |
-| -------------------------- | ---------------- | ----------------------------------- |
-| `CLAUDE_ADVISER_MODEL`     | `opus`           | `sonnet` = cheaper/faster           |
-| `CLAUDE_ADVISER_TOOLS`     | `Read,Grep,Glob` | add `Bash` to let Claude run cmds   |
-| `CLAUDE_ADVISER_MAX_TURNS` | `40`             | exploration cap                     |
-| `CLAUDE_ADVISER_FORMAT`    | `text`           | `json` = metadata (cost, turns, id) |
+| Var                        | Default                             | Use                                 |
+| -------------------------- | ----------------------------------- | ----------------------------------- |
+| `CLAUDE_ADVISER_MODEL`     | `opus`                              | `sonnet` = cheaper/faster           |
+| `CLAUDE_ADVISER_TOOLS`     | `Read,Grep,Glob,WebFetch,WebSearch` | add `Bash` to let Claude run cmds   |
+| `CLAUDE_ADVISER_MAX_TURNS` | `40`                                | exploration cap                     |
+| `CLAUDE_ADVISER_FORMAT`    | `text`                              | `json` = metadata (cost, turns, id) |
 
 ## Notes
 
