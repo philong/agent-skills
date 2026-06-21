@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # claude-adviser: delegate a hard reasoning / deep-analysis task to Claude Code
-# in READ-ONLY print mode, returning Claude's analysis on stdout.
+# in READ-ONLY print mode, returning the analysis on stdout.
 #
 # Usage:
 #   ./consult.sh "your question, optionally with @path/to/file references"

@@ -48,14 +48,13 @@ Analysis prints to stdout. Status line goes to stderr.
 
 | Var                        | Default                             | Use                                 |
 | -------------------------- | ----------------------------------- | ----------------------------------- |
-| `CLAUDE_ADVISER_MODEL`     | `opus`                              | `sonnet` = cheaper/faster           |
 | `CLAUDE_ADVISER_TOOLS`     | `Read,Grep,Glob,WebFetch,WebSearch` | add `Bash` to let Claude run cmds   |
 | `CLAUDE_ADVISER_MAX_TURNS` | `40`                                | exploration cap                     |
 | `CLAUDE_ADVISER_FORMAT`    | `text`                              | `json` = metadata (cost, turns, id) |
 
 ## Notes
 
-- Read-only by design: Claude only gets Read/Grep/Glob. You own all edits.
+- Read-only by design: The adviser is instructed not to edit files. You own all edits.
 - For big inputs, use `@path` refs instead of piping (stdin capped ~10 MB).
 - A local model under-triggers skills. If you want a consult, just run
   `scripts/consult.sh` directly.
