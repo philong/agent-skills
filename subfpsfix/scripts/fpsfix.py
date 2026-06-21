@@ -1,10 +1,18 @@
 #!/usr/bin/env python3
 """Detect and fix FPS-related timing drift between two SRT files."""
 
+import os
 import sys
 import re
 import argparse
-from itertools import combinations
+
+# Add shared directory to path to import subtitle_utils
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "shared")))
+try:
+    import subtitle_utils
+except ImportError:
+    print("ERROR: Could not import shared subtitle_utils. Ensure it is at '../../shared/subtitle_utils.py' relative to this script.", file=sys.stderr)
+    sys.exit(1)
 
 # Known FPS ratio pairs: (from_fps, to_fps, scale_factor, drift_rate_per_sec)
 KNOWN_RATIOS = [
@@ -17,58 +25,32 @@ KNOWN_RATIOS = [
 ]
 
 
-def time_to_seconds(t_str):
-    h, m, s_ms = t_str.split(":")
-    s, ms = s_ms.split(",")
-    return int(h) * 3600 + int(m) * 60 + int(s) + int(ms) / 1000.0
-
-
-def seconds_to_time(seconds):
-    if seconds < 0:
-        seconds = 0
-    total_ms = round(seconds * 1000)
-    h = total_ms // 3_600_000
-    total_ms %= 3_600_000
-    m = total_ms // 60_000
-    total_ms %= 60_000
-    s = total_ms // 1000
-    ms = total_ms % 1000
-    return f"{h:02d}:{m:02d}:{s:02d},{ms:03d}"
-
-
-def parse_srt(path):
-    with open(path, "r", encoding="utf-8") as f:
-        blocks = f.read().strip().split("\n\n")
-    res = []
-    for b in blocks:
-        lines = b.split("\n")
-        if len(lines) >= 3:
-            match = re.match(r"(\d+:\d+:\d+,\d+) --> (\d+:\d+:\d+,\d+)", lines[1])
-            if match:
-                start_sec = time_to_seconds(match.group(1))
-                text = " ".join(lines[2:])
-                res.append((start_sec, text))
-    return res
-
-
 def match_pairs(ref, work):
-    """Greedy windowed matching from suggest_offsets.py."""
+    """Greedy windowed matching with text-similarity verification."""
     pairs = []
     j = 0
     last_diff = 0
-    for et, _ in ref:
+    for ref_block in ref:
+        et = ref_block["start_sec"]
+        etxt = ref_block["text"]
         best_diff = None
         best_k = None
         for k in range(j, min(j + 10, len(work))):
-            if abs(work[k][0] - et) < 8.0:
-                diff = et - work[k][0]
+            wt = work[k]["start_sec"]
+            wtxt = work[k]["text"]
+            if abs(wt - et) < 8.0:
+                # Add text similarity heuristic to filter mismatching lines (e.g. song lyrics or recap text)
+                sim = subtitle_utils.simple_similarity(etxt, wtxt)
+                if sim < 0.35:
+                    continue
+                diff = et - wt
                 if best_diff is None or abs(diff - last_diff) < abs(
-                    best_diff - last_diff
+                    diff - last_diff
                 ):
                     best_diff = diff
                     best_k = k
         if best_diff is not None:
-            pairs.append((et, work[best_k][0], best_diff))
+            pairs.append((et, work[best_k]["start_sec"], best_diff))
             j = best_k + 1
             last_diff = best_diff
     return pairs
@@ -101,52 +83,6 @@ def linear_regression(pairs):
     return a, b, r_sq
 
 
-def theil_sen(pairs):
-    """Theil-Sen estimator: median of pairwise slopes. Resistant to ~50% outliers.
-    Returns (intercept, slope, median_abs_residual)."""
-    n = len(pairs)
-    if n < 2:
-        return 0, 0, float("inf")
-
-    xs = [p[0] for p in pairs]
-    ys = [p[2] for p in pairs]
-
-    # Compute pairwise slopes — for large n, subsample
-    slopes = []
-    if n <= 500:
-        for i, j in combinations(range(n), 2):
-            dx = xs[j] - xs[i]
-            if abs(dx) > 0.01:
-                slopes.append((ys[j] - ys[i]) / dx)
-    else:
-        import random
-
-        random.seed(42)
-        indices = list(range(n))
-        for _ in range(50000):
-            i, j = random.sample(indices, 2)
-            dx = xs[j] - xs[i]
-            if abs(dx) > 0.01:
-                slopes.append((ys[j] - ys[i]) / dx)
-
-    if not slopes:
-        return sum(ys) / n, 0, float("inf")
-
-    slopes.sort()
-    slope = slopes[len(slopes) // 2]
-
-    # Intercept: median of (y_i - slope * x_i)
-    intercepts = [ys[i] - slope * xs[i] for i in range(n)]
-    intercepts.sort()
-    intercept = intercepts[n // 2]
-
-    # Median absolute residual
-    residuals = sorted(abs(ys[i] - (intercept + slope * xs[i])) for i in range(n))
-    med_abs_res = residuals[n // 2]
-
-    return intercept, slope, med_abs_res
-
-
 def identify_fps_ratio(drift_rate):
     """Check if drift_rate matches a known FPS ratio within 5%."""
     for from_fps, to_fps, scale, known_rate in KNOWN_RATIOS:
@@ -158,8 +94,15 @@ def identify_fps_ratio(drift_rate):
 
 
 def detect(ref_path, work_path):
-    ref = parse_srt(ref_path)
-    work = parse_srt(work_path)
+    if not os.path.exists(ref_path):
+        print(f"ERROR: Reference file not found: {ref_path}", file=sys.stderr)
+        return None
+    if not os.path.exists(work_path):
+        print(f"ERROR: Working file not found: {work_path}", file=sys.stderr)
+        return None
+
+    ref = subtitle_utils.parse_srt(ref_path)
+    work = subtitle_utils.parse_srt(work_path)
 
     if len(ref) < 10 or len(work) < 10:
         print("ERROR: Not enough subtitles to analyze (need at least 10 in each file).")
@@ -170,17 +113,18 @@ def detect(ref_path, work_path):
         print(f"ERROR: Only matched {len(pairs)} pairs, need at least 10.")
         return None
 
-    # OLS regression (kept for comparison)
+    # OLS regression
     a_ols, b_ols, r_sq = linear_regression(pairs)
 
-    # Theil-Sen regression (robust, used for decision)
-    a_ts, b_ts, med_res = theil_sen(pairs)
+    # Theil-Sen regression from shared utils
+    times = [p[0] for p in pairs]
+    offsets = [p[2] for p in pairs]
+    a_ts, b_ts, med_res = subtitle_utils.theil_sen(times, offsets)
 
     duration = pairs[-1][0] - pairs[0][0]
     total_drift_ts = b_ts * duration
 
     # Diagnostics: offset statistics
-    offsets = [p[2] for p in pairs]
     offsets_sorted = sorted(offsets)
     n = len(offsets_sorted)
     median_offset = offsets_sorted[n // 2]
@@ -207,7 +151,6 @@ def detect(ref_path, work_path):
     print(f"Total drift over file: {total_drift_ts:.2f}s")
 
     # Detection decision based on Theil-Sen
-    # Significant drift: slope > 0.0003/s AND median residual < 1.0s (consistent linear trend)
     if abs(b_ts) < 0.0003:
         print("\nNo significant FPS drift detected (slope too small).")
         return None
@@ -240,10 +183,13 @@ def detect(ref_path, work_path):
 
 def apply_scale(work_path, scale):
     """Apply a scale factor to all timestamps in work_path."""
+    if not os.path.exists(work_path):
+        print(f"ERROR: Working file not found: {work_path}", file=sys.stderr)
+        return
+
     print(f"--- Applying scale factor {scale:.6f} to {work_path} ---")
 
-    with open(work_path, "r", encoding="utf-8") as f:
-        content = f.read()
+    content = subtitle_utils.read_srt_file(work_path)
 
     pattern = r"(\d{2}:\d{2}:\d{2},\d{3}) --> (\d{2}:\d{2}:\d{2},\d{3})"
     first_old = None
@@ -255,23 +201,30 @@ def apply_scale(work_path, scale):
         nonlocal first_old, last_old, first_new, last_new
         start_str = match.group(1)
         end_str = match.group(2)
-        start_sec = time_to_seconds(start_str) * scale
-        end_sec = time_to_seconds(end_str) * scale
-        new_start = seconds_to_time(start_sec)
-        new_end = seconds_to_time(end_sec)
+        try:
+            start_sec = subtitle_utils.time_to_seconds(start_str) * scale
+            end_sec = subtitle_utils.time_to_seconds(end_str) * scale
+            new_start = subtitle_utils.seconds_to_time(start_sec)
+            new_end = subtitle_utils.seconds_to_time(end_sec)
 
-        if first_old is None:
-            first_old = f"{start_str} --> {end_str}"
-            first_new = f"{new_start} --> {new_end}"
-        last_old = f"{start_str} --> {end_str}"
-        last_new = f"{new_start} --> {new_end}"
+            if first_old is None:
+                first_old = f"{start_str} --> {end_str}"
+                first_new = f"{new_start} --> {new_end}"
+            last_old = f"{start_str} --> {end_str}"
+            last_new = f"{new_start} --> {new_end}"
 
-        return f"{new_start} --> {new_end}"
+            return f"{new_start} --> {new_end}"
+        except Exception:
+            return match.group(0)
 
     new_content = re.sub(pattern, rescale, content)
 
-    with open(work_path, "w", encoding="utf-8") as f:
-        f.write(new_content)
+    try:
+        with open(work_path, "w", encoding="utf-8") as f:
+            f.write(new_content)
+    except Exception as e:
+        print(f"ERROR: Failed to write output file: {e}", file=sys.stderr)
+        return
 
     print(f"First subtitle: {first_old}  =>  {first_new}")
     print(f"Last subtitle:  {last_old}  =>  {last_new}")

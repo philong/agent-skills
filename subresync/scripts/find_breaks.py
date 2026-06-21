@@ -1,33 +1,28 @@
 #!/usr/bin/env python3
+import os
 import sys
-import re
+
+# Add shared directory to path to import subtitle_utils
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "shared")))
+try:
+    import subtitle_utils
+except ImportError:
+    print("ERROR: Could not import shared subtitle_utils. Ensure it is at '../../shared/subtitle_utils.py' relative to this script.", file=sys.stderr)
+    sys.exit(1)
 
 
 def get_gaps(path, threshold=10.0):
-    with open(path, "r", encoding="utf-8") as f:
-        blocks = f.read().strip().split("\n\n")
-    times = []
-    for b in blocks:
-        lines = b.split("\n")
-        if len(lines) >= 3:
-            m = re.match(
-                r"(\d+):(\d+):(\d+),(\d+) --> (\d+):(\d+):(\d+),(\d+)", lines[1]
-            )
-            if m:
-                h, m_s, s, ms = m.groups()[:4]
-                start_sec = int(h) * 3600 + int(m_s) * 60 + int(s) + int(ms) / 1000.0
-                times.append(
-                    (
-                        start_sec,
-                        lines[1].split(" --> ")[0],
-                        " ".join(lines[2:]).replace("\n", " "),
-                    )
-                )
+    """Parses subtitle blocks and returns gaps between them larger than the threshold."""
+    if not os.path.exists(path):
+        print(f"ERROR: File not found: {path}", file=sys.stderr)
+        sys.exit(1)
+        
+    blocks = subtitle_utils.parse_srt(path)
     gaps = []
-    for i in range(1, len(times)):
-        gap = times[i][0] - times[i - 1][0]
+    for i in range(1, len(blocks)):
+        gap = blocks[i]["start_sec"] - blocks[i - 1]["start_sec"]
         if gap > threshold:
-            gaps.append((gap, times[i][1], times[i][2][:50]))
+            gaps.append((gap, blocks[i]["start_raw"], blocks[i]["text"][:50]))
     return gaps
 
 

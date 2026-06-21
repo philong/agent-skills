@@ -1,67 +1,16 @@
 #!/usr/bin/env python3
+import os
 import sys
 import re
 import argparse
-from itertools import combinations
 
-
-def parse_srt(path):
-    with open(path, "r", encoding="utf-8") as f:
-        blocks = f.read().strip().split("\n\n")
-    res = []
-    for b in blocks:
-        lines = b.split("\n")
-        if len(lines) >= 3:
-            m = re.match(r"(\d+:\d+:\d+,\d+) --> (\d+:\d+:\d+,\d+)", lines[1])
-            if m:
-                start_raw = m.group(1)
-                h, m_s, s, ms = re.split("[:,]", start_raw)
-                start_sec = int(h) * 3600 + int(m_s) * 60 + int(s) + int(ms) / 1000.0
-                text = " ".join(lines[2:])
-                res.append((start_sec, start_raw.replace(",", "."), text))
-    return res
-
-
-def theil_sen(times, offsets):
-    """Theil-Sen estimator on (time, offset) pairs.
-    Returns (intercept, slope, median_abs_residual)."""
-    n = len(times)
-    if n < 2:
-        return 0, 0, float("inf")
-
-    slopes = []
-    if n <= 500:
-        for i, j in combinations(range(n), 2):
-            dx = times[j] - times[i]
-            if abs(dx) > 0.01:
-                slopes.append((offsets[j] - offsets[i]) / dx)
-    else:
-        import random
-
-        random.seed(42)
-        indices = list(range(n))
-        for _ in range(50000):
-            i, j = random.sample(indices, 2)
-            dx = times[j] - times[i]
-            if abs(dx) > 0.01:
-                slopes.append((offsets[j] - offsets[i]) / dx)
-
-    if not slopes:
-        return sum(offsets) / n, 0, float("inf")
-
-    slopes.sort()
-    slope = slopes[len(slopes) // 2]
-
-    intercepts = [offsets[i] - slope * times[i] for i in range(n)]
-    intercepts.sort()
-    intercept = intercepts[n // 2]
-
-    residuals = sorted(
-        abs(offsets[i] - (intercept + slope * times[i])) for i in range(n)
-    )
-    med_abs_res = residuals[n // 2]
-
-    return intercept, slope, med_abs_res
+# Add shared directory to path to import subtitle_utils
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "shared")))
+try:
+    import subtitle_utils
+except ImportError:
+    print("ERROR: Could not import shared subtitle_utils. Ensure it is at '../../shared/subtitle_utils.py' relative to this script.", file=sys.stderr)
+    sys.exit(1)
 
 
 if __name__ == "__main__":
@@ -83,24 +32,42 @@ if __name__ == "__main__":
     )
     args = parser.parse_args()
 
-    ref = parse_srt(args.ref_srt)
-    work = parse_srt(args.work_srt)
+    if not os.path.exists(args.ref_srt):
+        print(f"ERROR: Reference file not found: {args.ref_srt}", file=sys.stderr)
+        sys.exit(1)
+    if not os.path.exists(args.work_srt):
+        print(f"ERROR: Working file not found: {args.work_srt}", file=sys.stderr)
+        sys.exit(1)
 
-    # Greedy matching
+    ref = subtitle_utils.parse_srt(args.ref_srt)
+    work = subtitle_utils.parse_srt(args.work_srt)
+
+    # Greedy matching with similarity checks
     pairs = []
     j = 0
     last_diff = 0
-    for i, (et, ets, etxt) in enumerate(ref):
+    for i, ref_block in enumerate(ref):
+        et = ref_block["start_sec"]
+        ets = ref_block["start_raw"]
+        etxt = ref_block["text"]
+        
         best_diff = None
         best_val = None
         for k in range(j, min(j + 10, len(work))):
-            if abs(work[k][0] - et) < 8.0:
-                diff = et - work[k][0]
+            wt = work[k]["start_sec"]
+            wts = work[k]["start_raw"]
+            wtxt = work[k]["text"]
+            if abs(wt - et) < 8.0:
+                # Filter out outlier matches (e.g. intro songs or translating background signs)
+                sim = subtitle_utils.simple_similarity(etxt, wtxt)
+                if sim < 0.35:
+                    continue
+                diff = et - wt
                 if best_diff is None or abs(diff - last_diff) < abs(
-                    best_diff - last_diff
+                    diff - last_diff
                 ):
                     best_diff = diff
-                    best_val = (work[k][0], work[k][1], work[k][2], k)
+                    best_val = (wt, wts, wtxt, k)
         if best_diff is not None:
             pairs.append((et, ets, best_diff, etxt, best_val[2]))
             j = best_val[3] + 1
@@ -113,7 +80,7 @@ if __name__ == "__main__":
     # --- Drift analysis ---
     times = [p[0] for p in pairs]
     offsets = [p[2] for p in pairs]
-    intercept, slope, med_res = theil_sen(times, offsets)
+    intercept, slope, med_res = subtitle_utils.theil_sen(times, offsets)
     duration = times[-1] - times[0]
     total_drift = slope * duration
 

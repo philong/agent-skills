@@ -1,27 +1,18 @@
 #!/usr/bin/env python3
 
+import os
 import sys
 import re
 import argparse
 from datetime import timedelta
 
-
-def time_to_seconds(t_str):
-    h, m, s_ms = t_str.split(":")
-    s, ms = s_ms.split(",")
-    return int(h) * 3600 + int(m) * 60 + int(s) + int(ms) / 1000.0
-
-
-def seconds_to_time(seconds):
-    if seconds < 0:
-        seconds = 0
-    td = timedelta(seconds=seconds)
-    total_seconds = int(td.total_seconds())
-    hours = total_seconds // 3600
-    minutes = (total_seconds % 3600) // 60
-    secs = total_seconds % 60
-    millis = int(td.microseconds / 1000)
-    return f"{hours:02d}:{minutes:02d}:{secs:02d},{millis:03d}"
+# Add shared directory to path to import subtitle_utils
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "shared")))
+try:
+    import subtitle_utils
+except ImportError:
+    print("ERROR: Could not import shared subtitle_utils. Ensure it is at '../../shared/subtitle_utils.py' relative to this script.", file=sys.stderr)
+    sys.exit(1)
 
 
 def compute_delay_step(start_sec, offsets):
@@ -65,8 +56,11 @@ def process_srt(input_path, output_path, offsets, use_lerp=False):
     """
     offsets: list of (threshold_seconds, delay_seconds)
     """
-    with open(input_path, "r", encoding="utf-8", errors="ignore") as f:
-        content = f.read()
+    if not os.path.exists(input_path):
+        print(f"ERROR: Input file not found: {input_path}", file=sys.stderr)
+        sys.exit(1)
+
+    content = subtitle_utils.read_srt_file(input_path)
 
     # Sort offsets by threshold
     offsets.sort()
@@ -76,19 +70,25 @@ def process_srt(input_path, output_path, offsets, use_lerp=False):
     def adjust_match(match):
         start_str = match.group(1)
         end_str = match.group(2)
+        try:
+            start_sec = subtitle_utils.time_to_seconds(start_str)
+            end_sec = subtitle_utils.time_to_seconds(end_str)
 
-        start_sec = time_to_seconds(start_str)
-        end_sec = time_to_seconds(end_str)
+            current_delay = delay_fn(start_sec, offsets)
 
-        current_delay = delay_fn(start_sec, offsets)
-
-        return f"{seconds_to_time(start_sec + current_delay)} --> {seconds_to_time(end_sec + current_delay)}"
+            return f"{subtitle_utils.seconds_to_time(start_sec + current_delay)} --> {subtitle_utils.seconds_to_time(end_sec + current_delay)}"
+        except Exception:
+            return match.group(0)
 
     pattern = r"(\d{2}:\d{2}:\d{2},\d{3}) --> (\d{2}:\d{2}:\d{2},\d{3})"
     new_content = re.sub(pattern, adjust_match, content)
 
-    with open(output_path, "w", encoding="utf-8") as f:
-        f.write(new_content)
+    try:
+        with open(output_path, "w", encoding="utf-8") as f:
+            f.write(new_content)
+    except Exception as e:
+        print(f"ERROR: Failed to write output file: {e}", file=sys.stderr)
+        sys.exit(1)
 
 
 if __name__ == "__main__":
@@ -130,9 +130,9 @@ if __name__ == "__main__":
         if ":" in t_str:
             parts = t_str.split(":")
             if len(parts) == 2:
-                t = int(parts[0]) * 60 + float(parts[1])
+                t = int(parts[0]) * 60 + float(parts[1].replace(",", "."))
             else:
-                t = int(parts[0]) * 3600 + int(parts[1]) * 60 + float(parts[2])
+                t = int(parts[0]) * 3600 + int(parts[1]) * 60 + float(parts[2].replace(",", "."))
         else:
             t = float(t_str)
 

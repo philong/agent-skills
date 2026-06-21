@@ -1,24 +1,14 @@
 #!/usr/bin/env python3
+import os
 import sys
-import re
 
-
-def parse_srt(path):
-    with open(path, "r", encoding="utf-8") as f:
-        blocks = f.read().strip().split("\n\n")
-    res = []
-    for b in blocks:
-        lines = b.split("\n")
-        if len(lines) >= 3:
-            m = re.match(r"(\d+:\d+:\d+,\d+) --> (\d+:\d+:\d+,\d+)", lines[1])
-            if m:
-                start_raw = m.group(1)
-                h, m_s, s, ms = re.split("[:,]", start_raw)
-                start_sec = int(h) * 3600 + int(m_s) * 60 + int(s) + int(ms) / 1000.0
-                res.append(
-                    (start_sec, lines[1], " ".join(lines[2:]).replace("\n", " "))
-                )
-    return res
+# Add shared directory to path to import subtitle_utils
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "shared")))
+try:
+    import subtitle_utils
+except ImportError:
+    print("ERROR: Could not import shared subtitle_utils. Ensure it is at '../../shared/subtitle_utils.py' relative to this script.", file=sys.stderr)
+    sys.exit(1)
 
 
 def format_sec(s):
@@ -35,8 +25,18 @@ if __name__ == "__main__":
         )
         sys.exit(1)
 
-    ref = parse_srt(sys.argv[1])
-    work = parse_srt(sys.argv[2])
+    ref_path = sys.argv[1]
+    work_path = sys.argv[2]
+    
+    if not os.path.exists(ref_path):
+        print(f"ERROR: Reference file not found: {ref_path}", file=sys.stderr)
+        sys.exit(1)
+    if not os.path.exists(work_path):
+        print(f"ERROR: Working file not found: {work_path}", file=sys.stderr)
+        sys.exit(1)
+
+    ref = subtitle_utils.parse_srt(ref_path)
+    work = subtitle_utils.parse_srt(work_path)
 
     t_str = sys.argv[3]
     if ":" in t_str:
@@ -59,12 +59,12 @@ if __name__ == "__main__":
         if not srt_data:
             print("  (No data)")
             return
-        idx = min(range(len(srt_data)), key=lambda i: abs(srt_data[i][0] - target))
+        idx = min(range(len(srt_data)), key=lambda i: abs(srt_data[i]["start_sec"] - target))
         start = max(0, idx - window)
         end = min(len(srt_data), idx + window + 1)
         for i in range(start, end):
             marker = "->" if i == idx else "  "
-            print(f"{marker} [{srt_data[i][1]}] {srt_data[i][2][:60]}")
+            print(f"{marker} [{srt_data[i]['raw_time_line']}] {srt_data[i]['text'][:60]}")
 
     print_lines(ref, "REFERENCE", target_t)
     print_lines(work, "WORKING", target_t)
