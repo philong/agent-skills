@@ -1,0 +1,61 @@
+---
+name: consult
+description: >-
+  Ask a cloud model for a second opinion on hard problems:
+  architecture/design choices, subtle bugs (races, ordering, lifecycle),
+  security review, cross-file reasoning, or sanity-checking a risky plan before
+  editing. Read-only — never changes files; prints analysis to stdout.
+  Run `consult` with the question.
+license: MIT
+metadata:
+  role: adviser
+  backend: antigravity-cli or claude-code-cli
+---
+
+# consult
+
+You do the normal work. When something needs deeper reasoning,
+shell out to the frontier model for advice and read the answer.
+The adviser is pre-configured with read-only permissions.
+
+## Use it for
+
+- Architecture/design decisions, API/schema/concurrency choices
+- Subtle bugs: races, ordering, lifecycle, unexplained behavior
+- Security review (untrusted input, auth, XSS)
+- Cross-file reasoning where one pass keeps missing things
+- Sanity-checking a risky plan BEFORE you edit
+
+## Don't use it for
+
+Routine edits, boilerplate, single-file changes you're sure about, formatting,
+lookups. Each call costs money + time — only use when reasoning pays off.
+
+## Run
+
+`consult` script is available on PATH.
+
+```sh
+# Question + file refs (The adviser reads them itself)
+consult "Review @src/.../DbHelper.java for thread-safety"
+
+# Pipe context (diff, log, plan) on stdin
+git diff | consult "Does this diff break getSingleResult()?"
+consult "Plan: refactor X to use a sanitizer. what am I missing? @/tmp/plan.md"
+
+# Default model is `gemini`; use `--model claude` to use claude
+consult --model claude "Why this test failing?"
+```
+
+Analysis prints to stdout. Status line goes to stderr.
+
+## Tool usage
+
+When calling `consult` via the Bash/Shell tool, either pass a big timeout (e.g. 600 seconds) or no timeout at all.
+Consults are long-running (model reads files, reasons, writes to stdout) and can take dozens of minutes.
+
+## Notes
+
+- Read-only by design: The adviser is instructed not to edit files. You own all edits.
+- Use `@path` refs instead of big inputs.
+- A local model under-triggers skills. If you want a consult, just run `consult` directly.

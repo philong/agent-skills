@@ -1,7 +1,7 @@
 ---
 name: consult-gemini
 description: >-
-  Ask Gemini (stronger model, read-only) for a second opinion on hard problems:
+  Ask Gemini (a cloud model) for a second opinion on hard problems:
   architecture/design choices, subtle bugs (races, ordering, lifecycle),
   security review, cross-file reasoning, or sanity-checking a risky plan before
   editing. Read-only — never changes files; prints analysis to stdout. Run
@@ -14,7 +14,7 @@ metadata:
 
 # consult-gemini
 
-You (local model) do the normal work. When something needs deeper reasoning,
+You do the normal work. When something needs deeper reasoning,
 shell out to Gemini via Google Antigravity CLI (`agy`) for advice and read the answer.
 Antigravity CLI is pre-configured with read-only permissions (by instructing the model via prompt context).
 
@@ -36,18 +36,23 @@ lookups. Each call costs money + time — only use when reasoning pays off.
 `consult-gemini` script is available on PATH.
 
 ```sh
-# question + file refs (Gemini reads them itself)
-consult-gemini "review @src/.../DbHelper.java for thread-safety"
+# Question + file refs (The adviser reads them itself)
+consult-gemini "Review @src/.../DbHelper.java for thread-safety"
 
-# pipe context (diff, log, plan) on stdin
-git diff | consult-gemini "does this diff break getSingleResult()?"
-consult-gemini "plan: refactor X to use a sanitizer. what am I missing?" < /tmp/plan.md
+# Pipe context (diff, log, plan) on stdin
+git diff | consult "Does this diff break getSingleResult()?"
+consult-gemini "Plan: refactor X to use a sanitizer. what am I missing? @/tmp/plan.md"
 ```
 
 Analysis prints to stdout. Status line goes to stderr.
 
+## Tool usage
+
+When calling `consult-gemini` via the Bash/Shell tool, either pass a big timeout (e.g. 600 seconds) or no timeout at all.
+Consults are long-running (model reads files, reasons, writes to stdout) and can take dozens of minutes.
+
 ## Notes
 
 - Read-only by design: The adviser is instructed not to edit files. You own all edits.
-- A local model under-triggers skills. If you want a consult, just run
-  `consult-gemini` directly.
+- Use `@path` refs instead of big inputs.
+- A local model under-triggers skills. If you want a consult, just run `consult-gemini` directly.

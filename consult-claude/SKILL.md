@@ -1,7 +1,7 @@
 ---
 name: consult-claude
 description: >-
-  Ask Claude (stronger model, read-only) for a second opinion on hard problems:
+  Ask Claude (a cloud model) for a second opinion on hard problems:
   architecture/design choices, subtle bugs (races, ordering, lifecycle),
   security review, cross-file reasoning, or sanity-checking a risky plan before
   editing. Read-only — never changes files; prints analysis to stdout. Run
@@ -14,7 +14,7 @@ metadata:
 
 # consult-claude
 
-You (local model) do the normal work. When something needs deeper reasoning,
+You do the normal work. When something needs deeper reasoning,
 shell out to Claude for advice and read the answer.
 Claude is pre-configured with read-only permissions.
 
@@ -36,15 +36,20 @@ lookups. Each call costs money + time — only use when reasoning pays off.
 `consult-claude` script is available on PATH.
 
 ```sh
-# question + file refs (Claude reads them itself)
-consult-claude "review @src/.../DbHelper.java for thread-safety"
+# Question + file refs (The adviser reads them itself)
+consult-claude "Review @src/.../DbHelper.java for thread-safety"
 
-# pipe context (diff, log, plan) on stdin
-git diff | consult-claude "does this diff break getSingleResult()?"
-consult-claude "plan: refactor X to use a sanitizer. what am I missing?" < /tmp/plan.md
+# Pipe context (diff, log, plan) on stdin
+git diff | consult "Does this diff break getSingleResult()?"
+consult-claude "Plan: refactor X to use a sanitizer. what am I missing? @/tmp/plan.md"
 ```
 
 Analysis prints to stdout. Status line goes to stderr.
+
+## Tool usage
+
+When calling `consult-claude` via the Bash/Shell tool, either pass a big timeout (e.g. 600 seconds) or no timeout at all.
+Consults are long-running (model reads files, reasons, writes to stdout) and can take dozens of minutes.
 
 ## Env knobs
 
@@ -57,6 +62,5 @@ Analysis prints to stdout. Status line goes to stderr.
 ## Notes
 
 - Read-only by design: The adviser is instructed not to edit files. You own all edits.
-- For big inputs, use `@path` refs instead of piping (stdin capped ~10 MB).
-- A local model under-triggers skills. If you want a consult, just run
-  `consult-claude` directly.
+- Use `@path` refs instead of big inputs.
+- A local model under-triggers skills. If you want a consult, just run `consult-claude` directly.
