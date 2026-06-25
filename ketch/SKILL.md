@@ -3,7 +3,7 @@ name: ketch
 description: >-
   CLI for web search, scraping URLs to markdown, public-code search, and
   library docs. Trigger on any web research: "look up X online", "what does this page say",
-  "find examples of foo()", "latest docs for lib Y" — even without saying "ketch".
+  "find examples of foo()", "latest docs for lib Y", or when given a URL to read.
 ---
 
 # ketch — web search/scrape CLI
@@ -37,7 +37,7 @@ ketch search "<query>" --minimal --limit 20
 ketch scrape <url>
 
 # In case of Reddit, **always** fetch raw JSON
-# Otherwise, you'll get cookie consent text instead of actual content
+# **Never** attempt regular Reddit URL. Otherwise, you'll get cookie consent text instead of actual content
 ketch scrape <reddit_url>.json --raw
 
 # search + read top hits in one shot
