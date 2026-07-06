@@ -4,6 +4,7 @@ description: >-
   CLI tool for web search, scraping URLs to markdown, public-code search, and library docs.
   Trigger on any web research or when given a URL to read.
   Basic usage: `ketch search "<query>" --scrape`, `ketch scrape <reddit_url>.json --raw`
+  **Always** read the skill before attempting to call ketch
 ---
 
 # ketch — web search/scrape CLI
