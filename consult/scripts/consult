@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+# consult: delegate a hard reasoning / deep-analysis task to Gemini or Claude
+#
+# Usage:
+#   consult [--model claude|gemini] "your question, optionally with @path/to/file references"
+#   some-command | consult [--model claude|gemini] "analyze the piped context"
+#
+# Default model is gemini.
+
+set -euo pipefail
+
+# Find script directory to resolve sibling scripts if they aren't on PATH
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+MODEL="gemini"
+QUESTION_ARGS=()
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --model)
+      if [[ -z "${2:-}" ]]; then
+        echo "Error: --model requires an argument (claude|gemini)" >&2
+        exit 1
+      fi
+      if [[ "$2" != "gemini" && "$2" != "claude" ]]; then
+        echo "Error: invalid model '$2'. Must be 'gemini' or 'claude'." >&2
+        exit 1
+      fi
+      MODEL="$2"
+      shift 2
+      ;;
+    *)
+      QUESTION_ARGS+=("$1")
+      shift
+      ;;
+  esac
+done
+
+if [ ${#QUESTION_ARGS[@]} -eq 0 ]; then
+  echo "Error: no question provided." >&2
+  echo "  usage: consult [--model claude|gemini] \"<question> [@file ...]\" (optionally pipe context on stdin)" >&2
+  exit 2
+fi
+
+# Resolve the target script (consult-gemini or consult-claude)
+TARGET_SCRIPT="consult-${MODEL}"
+
+# 1. Check if it is on the PATH
+if ! command -v "$TARGET_SCRIPT" >/dev/null 2>&1; then
+  # 2. Check relative path in local workspace structure
+  RELATIVE_PATH="${SCRIPT_DIR}/../../consult-${MODEL}/scripts/consult-${MODEL}"
+  if [ -f "$RELATIVE_PATH" ]; then
+    TARGET_SCRIPT="$RELATIVE_PATH"
+  else
+    echo "Error: '${TARGET_SCRIPT}' not found on PATH or at relative path '${RELATIVE_PATH}'." >&2
+    exit 127
+  fi
+fi
+
+# Forward to the target script, preserving stdin, stdout, stderr, and arguments.
+exec "$TARGET_SCRIPT" "${QUESTION_ARGS[@]}"
