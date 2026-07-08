@@ -48,11 +48,22 @@ User Question:
 $QUESTION"
 
 if [ -n "$CONTEXT" ]; then
-  PROMPT="$PROMPT
+  # A single argv is capped (~128 KiB on Linux), so large piped context would
+  # make `agy -p` fail with E2BIG. Spill it to a temp file and pass an @ref.
+  if [ "$(printf %s "$CONTEXT" | wc -c)" -gt 65536 ]; then
+    CONTEXT_FILE="$(mktemp /tmp/consult-gemini-ctx.XXXXXX)"
+    trap 'rm -f "$CONTEXT_FILE"' EXIT
+    printf '%s\n' "$CONTEXT" > "$CONTEXT_FILE"
+    PROMPT="$PROMPT
+
+--- CONTEXT (provided by the calling agent): read @${CONTEXT_FILE} ---"
+  else
+    PROMPT="$PROMPT
 
 --- CONTEXT (provided by the calling agent) ---
 $CONTEXT
 --- END CONTEXT ---"
+  fi
 fi
 
 echo "consult-gemini: consulting ${MODEL} (read-only)..." >&2

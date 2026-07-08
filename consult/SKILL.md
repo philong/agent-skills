@@ -33,10 +33,10 @@ lookups. Each call costs money + time — only use when reasoning pays off.
 
 ## Run
 
-`consult` script is available on PATH.
+`consult` script is available on PATH (fallback: `scripts/consult` in this skill dir).
 
 ```sh
-# Question + file refs (The advisor reads them itself)
+# Question + file refs (the advisor reads them itself)
 consult "Review @src/.../DbHelper.java for thread-safety"
 
 # Pipe context (diff, log, plan) on stdin
@@ -51,11 +51,14 @@ Analysis prints to stdout. Status line goes to stderr.
 
 ## Tool usage
 
-When calling `consult` via the Bash/Shell tool, either pass a big timeout (e.g. 600 seconds) or no timeout at all.
-Consults are long-running (model reads files, reasons, writes to stdout) and can take dozens of minutes.
+Consults are long-running (model reads files, reasons, writes to stdout) — often several minutes, sometimes more.
+When calling via the Bash tool, run in the background (`run_in_background: true`) and check the output when it finishes;
+a foreground call with the default timeout will be killed mid-consult.
 
 ## Notes
 
 - Read-only by design: The advisor is instructed not to edit files. You own all edits.
 - Use `@path` refs instead of big inputs.
+- Backends: `gemini` needs the `agy` CLI, `claude` needs the `claude` CLI. If one is missing (exit 127), retry with the other via `--model`.
+- Env overrides: `GEMINI_ADVISOR_MODEL`; `CLAUDE_ADVISOR_MODEL` (default `opus`), `CLAUDE_ADVISOR_TOOLS` (default `Read,Grep,Glob,WebFetch,WebSearch`), `CLAUDE_ADVISOR_MAX_TURNS` (default 40).
 - A local model under-triggers skills. If you want a consult, just run `consult` directly.

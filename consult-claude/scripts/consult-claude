@@ -9,7 +9,7 @@
 #
 # Env overrides:
 #   CLAUDE_ADVISOR_MODEL      default: opus      (opus = deep analysis, sonnet = cheaper)
-#   CLAUDE_ADVISOR_TOOLS      default: Read,Grep,Glob   (add Bash to let Claude run cmds)
+#   CLAUDE_ADVISOR_TOOLS      default: Read,Grep,Glob,WebFetch,WebSearch   (add Bash to let Claude run cmds)
 #   CLAUDE_ADVISOR_MAX_TURNS  default: 40
 #   CLAUDE_ADVISOR_FORMAT     default: text      (text | json)
 

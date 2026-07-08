@@ -15,8 +15,8 @@ metadata:
 # consult-claude
 
 You do the normal work. When something needs deeper reasoning,
-shell out to Claude for advice and read the answer.
-Claude is pre-configured with read-only permissions.
+shell out to Claude (via the Claude Code CLI) for advice and read the answer.
+The advisor is pre-configured with read-only permissions (enforced via tool allowlist).
 
 ## Use it for
 
@@ -33,14 +33,14 @@ lookups. Each call costs money + time — only use when reasoning pays off.
 
 ## Run
 
-`consult-claude` script is available on PATH.
+`consult-claude` script is available on PATH (fallback: `scripts/consult-claude` in this skill dir).
 
 ```sh
-# Question + file refs (The advisor reads them itself)
+# Question + file refs (the advisor reads them itself)
 consult-claude "Review @src/.../DbHelper.java for thread-safety"
 
 # Pipe context (diff, log, plan) on stdin
-git diff | consult "Does this diff break getSingleResult()?"
+git diff | consult-claude "Does this diff break getSingleResult()?"
 consult-claude "Plan: refactor X to use a sanitizer. what am I missing? @/tmp/plan.md"
 ```
 
@@ -48,13 +48,15 @@ Analysis prints to stdout. Status line goes to stderr.
 
 ## Tool usage
 
-When calling `consult-claude` via the Bash/Shell tool, either pass a big timeout (e.g. 600 seconds) or no timeout at all.
-Consults are long-running (model reads files, reasons, writes to stdout) and can take dozens of minutes.
+Consults are long-running (model reads files, reasons, writes to stdout) — often several minutes, sometimes more.
+When calling via the Bash tool, run in the background (`run_in_background: true`) and check the output when it finishes;
+a foreground call with the default timeout will be killed mid-consult.
 
 ## Env knobs
 
 | Var                        | Default                             | Use                                 |
 | -------------------------- | ----------------------------------- | ----------------------------------- |
+| `CLAUDE_ADVISOR_MODEL`     | `opus`                              | `sonnet` = cheaper                  |
 | `CLAUDE_ADVISOR_TOOLS`     | `Read,Grep,Glob,WebFetch,WebSearch` | add `Bash` to let Claude run cmds   |
 | `CLAUDE_ADVISOR_MAX_TURNS` | `40`                                | exploration cap                     |
 | `CLAUDE_ADVISOR_FORMAT`    | `text`                              | `json` = metadata (cost, turns, id) |
@@ -63,4 +65,5 @@ Consults are long-running (model reads files, reasons, writes to stdout) and can
 
 - Read-only by design: The advisor is instructed not to edit files. You own all edits.
 - Use `@path` refs instead of big inputs.
+- Requires the `claude` CLI on PATH (exit 127 if missing).
 - A local model under-triggers skills. If you want a consult, just run `consult-claude` directly.
