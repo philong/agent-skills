@@ -15,7 +15,7 @@
 
 set -euo pipefail
 
-MODEL="${CLAUDE_ADVISOR_MODEL:-opus}"
+MODEL="${CLAUDE_ADVISOR_MODEL:-Opus}"
 TOOLS="${CLAUDE_ADVISOR_TOOLS:-Read,Grep,Glob,WebFetch,WebSearch}"
 MAX_TURNS="${CLAUDE_ADVISOR_MAX_TURNS:-40}"
 FORMAT="${CLAUDE_ADVISOR_FORMAT:-text}"
@@ -57,7 +57,7 @@ failure modes, and trade-offs; state assumptions explicitly. You are READ-ONLY: 
 do not create, modify, or delete any files, and do not run state-changing \
 commands. Reason carefully, then advise."
 
-echo "consult-claude: consulting ${MODEL} (tools: ${TOOLS})..." >&2
+echo "Consulting ${MODEL} (tools: ${TOOLS})..." >&2
 
 # Non-interactive print mode. Read-only tools are pre-approved so reads do not
 # block; any other tool call is denied automatically in non-interactive mode.

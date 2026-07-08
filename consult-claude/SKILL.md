@@ -5,7 +5,7 @@ description: >-
   Invoke the advisor when defining system architecture, resolving multi-file dependency conflicts,
   shifting design patterns, subtle bugs (races, ordering, lifecycle),
   security review, cross-file reasoning, or sanity-checking a risky plan before editing.
-  Read-only — never changes files; prints analysis to stdout. Run `consult-claude` with the question.
+  Read-only — never changes files; prints analysis to stdout.
 license: MIT
 metadata:
   role: advisor
@@ -33,7 +33,7 @@ lookups. Each call costs money + time — only use when reasoning pays off.
 
 ## Run
 
-`consult-claude` script is available on PATH (fallback: `scripts/consult-claude` in this skill dir).
+`consult-claude` script is located at `scripts/consult-claude` in this skill dir.
 
 ```sh
 # Question + file refs (the advisor reads them itself)
