@@ -18,14 +18,14 @@ To use this skill, execute the `rename_srt.py` script in the directory containin
 
 ```json
 {
-  "CommandLine": "python3 rename_srt.py --lang en",
+  "CommandLine": "rename_srt.py --lang en",
   "Cwd": "<target_directory_containing_mkv_and_srt_files>",
   "SafeToAutoRun": true,
   "WaitMsBeforeAsync": 1000
 }
 ```
 
-Script is located in `script/` directory relative to this skill directory.
+Script is located in `scripts/` directory relative to this skill directory.
 
 ## How it works
 

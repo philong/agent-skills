@@ -32,7 +32,7 @@ Resolve both paths to absolute paths relative to the current working directory.
 Run the detection script:
 
 ```bash
-python3 fpsfix.py <reference_srt> <work_srt>
+fpsfix.py <reference_srt> <work_srt>
 ```
 
 This skill's scripts are located in the `scripts/` directory (relative to this skill directory).
@@ -53,7 +53,7 @@ If the script reports **significant drift rate but high median residual** (noisy
 If drift is confirmed, apply the fix:
 
 ```bash
-python3 fpsfix.py --fix <reference_srt> <work_srt>
+fpsfix.py --fix <reference_srt> <work_srt>
 ```
 
 This rescales all timestamps in `<work_srt>` in-place using the detected FPS ratio.
@@ -63,7 +63,7 @@ This rescales all timestamps in `<work_srt>` in-place using the detected FPS rat
 If auto-detection reports low confidence but drift is visually apparent (e.g., you can see timestamps diverging), bypass detection entirely:
 
 ```bash
-python3 fpsfix.py --scale <factor> <reference_srt> <work_srt>
+fpsfix.py --scale <factor> <reference_srt> <work_srt>
 ```
 
 Common scale factors:

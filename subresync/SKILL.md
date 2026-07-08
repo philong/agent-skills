@@ -50,21 +50,21 @@ You will use the provided scripts in `scripts/` to compare scenes in `<work_srt>
 Before detecting scene-cut offsets, check for linear drift:
 
 ```bash
-python3 suggest_offsets.py <reference_srt> <work_srt>
+suggest_offsets.py <reference_srt> <work_srt>
 ```
 
 Look at the **"Drift Analysis"** section at the top of the output:
 - If it says **"WARNING: Significant linear drift detected"**: run `/subfpsfix` first to correct the FPS mismatch, then come back here.
 - If drift + scene cuts coexist (combo scenario), use `--detrend` to subtract the drift before detecting shifts:
   ```bash
-  python3 suggest_offsets.py --detrend <reference_srt> <work_srt>
+  suggest_offsets.py --detrend <reference_srt> <work_srt>
   ```
   Then fix the drift with `/subfpsfix`, and apply the detrended scene-cut offsets with `offset_srt.py`.
 
 ### Step 1: Automatic Offset Detection
 1. Use `suggest_offsets.py` to automatically compare the files and suggest offset rules. This tool works by finding chronologically aligned statements and calculating shifts in sync difference.
    ```bash
-   python3 suggest_offsets.py <reference_srt> <work_srt> [--threshold <seconds>]
+   suggest_offsets.py <reference_srt> <work_srt> [--threshold <seconds>]
    ```
    > **Note on `--threshold`**: The default is `0.35` seconds. The script ignores desync shifts smaller than this value to avoid false positives from minor translation timing jitter. Increase the threshold if it's over-detecting shifts, or decrease it if a real shift was missed because it was very small.
 2. The script will output a list of detected desync moments and suggest a single command to run `offset_srt.py` with the correct arguments string to fix all shifts at once.
@@ -72,13 +72,13 @@ Look at the **"Drift Analysis"** section at the top of the output:
 ### Step 2: Verification
 1. Verify the proposed times using `check_sync.py`. Check the sync before and after the cut times.
    ```bash
-   python3 check_sync.py <reference_srt> <work_srt> <time_in_seconds_or_MM:SS>
+   check_sync.py <reference_srt> <work_srt> <time_in_seconds_or_MM:SS>
    ```
 2. If `suggest_offsets.py` couldn't find matches because translations are extremely different or the gap spacing is tricky, you can manually find structural cuts (usually video commercial breaks) using `find_breaks.py`.
    ```bash
-   python3 find_breaks.py <reference_srt> [threshold_seconds]
+   find_breaks.py <reference_srt> [threshold_seconds]
    # also try it on the work_srt
-   python3 find_breaks.py <work_srt> [threshold_seconds]
+   find_breaks.py <work_srt> [threshold_seconds]
    ```
    > **Note on `[threshold_seconds]`**: The default is `10.0` seconds. It locates places where no one is speaking for longer than the threshold. If commercial breaks are shorter, you can lower this value (e.g., `5.0`). If the output is too noisy (too many gaps), increase it (e.g., `15.0`) to focus on only the major scene cuts.
 3. If necessary, you can fall back to manually verifying gaps by invoking `check_sync.py` iteratively and hunting for where a mismatch begins.
@@ -86,13 +86,13 @@ Look at the **"Drift Analysis"** section at the top of the output:
 ### Step 3: Apply the Offsets
 1. Once the offset string is finalized, apply it iteratively or all at once using `offset_srt.py`.
    ```bash
-   python3 offset_srt.py -i --offsets "time,delay;time,delay" <work_srt>
+   offset_srt.py -i --offsets "time,delay;time,delay" <work_srt>
    ```
    > **Note**: Offsets are cumulative. The delay applies from the given `time` threshold until the end of the file or until the next threshold is hit.
 
 2. **Smooth interpolation mode** (`--lerp`): For gradual corrections (e.g., correcting residual drift after subfpsfix, or combo scenarios), use `--lerp` to linearly interpolate between anchor points instead of step functions:
    ```bash
-   python3 offset_srt.py -i --lerp --offsets "time,delay;time,delay" <work_srt>
+   offset_srt.py -i --lerp --offsets "time,delay;time,delay" <work_srt>
    ```
    In lerp mode:
    - Before the first anchor: constant offset = first anchor's delay
@@ -111,11 +111,11 @@ Look at the **"Drift Analysis"** section at the top of the output:
 
 Apply a step offset of `-1.5s` after 15:30:
 ```bash
-python3 offset_srt.py -i --offsets "15:30,-1.5" <work_srt>
+offset_srt.py -i --offsets "15:30,-1.5" <work_srt>
 ```
 
 Smooth interpolation for gradual drift correction (combo scenario — drift + scene cut at ~32:47):
 ```bash
 # First fix FPS drift with /subfpsfix, then handle the scene cut:
-python3 offset_srt.py -i --lerp --offsets "0,0.0;32:47,0.0;32:48,-1.5;60:00,-1.5" <work_srt>
+offset_srt.py -i --lerp --offsets "0,0.0;32:47,0.0;32:48,-1.5;60:00,-1.5" <work_srt>
 ```
