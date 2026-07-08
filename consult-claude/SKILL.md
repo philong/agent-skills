@@ -1,14 +1,14 @@
 ---
 name: consult-claude
 description: >-
-  Ask Claude (a cloud model) for a second opinion on hard problems:
-  architecture/design choices, subtle bugs (races, ordering, lifecycle),
-  security review, cross-file reasoning, or sanity-checking a risky plan before
-  editing. Read-only — never changes files; prints analysis to stdout. Run
-  `consult-claude` with the question.
+  Ask Claude (an external model) for advice.
+  Invoke the advisor when defining system architecture, resolving multi-file dependency conflicts,
+  shifting design patterns, subtle bugs (races, ordering, lifecycle),
+  security review, cross-file reasoning, or sanity-checking a risky plan before editing.
+  Read-only — never changes files; prints analysis to stdout. Run `consult-claude` with the question.
 license: MIT
 metadata:
-  role: adviser
+  role: advisor
   backend: claude-code-cli
 ---
 
@@ -36,7 +36,7 @@ lookups. Each call costs money + time — only use when reasoning pays off.
 `consult-claude` script is available on PATH.
 
 ```sh
-# Question + file refs (The adviser reads them itself)
+# Question + file refs (The advisor reads them itself)
 consult-claude "Review @src/.../DbHelper.java for thread-safety"
 
 # Pipe context (diff, log, plan) on stdin
@@ -55,12 +55,12 @@ Consults are long-running (model reads files, reasons, writes to stdout) and can
 
 | Var                        | Default                             | Use                                 |
 | -------------------------- | ----------------------------------- | ----------------------------------- |
-| `CLAUDE_ADVISER_TOOLS`     | `Read,Grep,Glob,WebFetch,WebSearch` | add `Bash` to let Claude run cmds   |
-| `CLAUDE_ADVISER_MAX_TURNS` | `40`                                | exploration cap                     |
-| `CLAUDE_ADVISER_FORMAT`    | `text`                              | `json` = metadata (cost, turns, id) |
+| `CLAUDE_ADVISOR_TOOLS`     | `Read,Grep,Glob,WebFetch,WebSearch` | add `Bash` to let Claude run cmds   |
+| `CLAUDE_ADVISOR_MAX_TURNS` | `40`                                | exploration cap                     |
+| `CLAUDE_ADVISOR_FORMAT`    | `text`                              | `json` = metadata (cost, turns, id) |
 
 ## Notes
 
-- Read-only by design: The adviser is instructed not to edit files. You own all edits.
+- Read-only by design: The advisor is instructed not to edit files. You own all edits.
 - Use `@path` refs instead of big inputs.
 - A local model under-triggers skills. If you want a consult, just run `consult-claude` directly.

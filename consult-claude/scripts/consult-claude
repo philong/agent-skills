@@ -8,17 +8,17 @@
 #   ./consult-claude "review this plan" < plan.md
 #
 # Env overrides:
-#   CLAUDE_ADVISER_MODEL      default: opus      (opus = deep analysis, sonnet = cheaper)
-#   CLAUDE_ADVISER_TOOLS      default: Read,Grep,Glob   (add Bash to let Claude run cmds)
-#   CLAUDE_ADVISER_MAX_TURNS  default: 40
-#   CLAUDE_ADVISER_FORMAT     default: text      (text | json)
+#   CLAUDE_ADVISOR_MODEL      default: opus      (opus = deep analysis, sonnet = cheaper)
+#   CLAUDE_ADVISOR_TOOLS      default: Read,Grep,Glob   (add Bash to let Claude run cmds)
+#   CLAUDE_ADVISOR_MAX_TURNS  default: 40
+#   CLAUDE_ADVISOR_FORMAT     default: text      (text | json)
 
 set -euo pipefail
 
-MODEL="${CLAUDE_ADVISER_MODEL:-opus}"
-TOOLS="${CLAUDE_ADVISER_TOOLS:-Read,Grep,Glob,WebFetch,WebSearch}"
-MAX_TURNS="${CLAUDE_ADVISER_MAX_TURNS:-40}"
-FORMAT="${CLAUDE_ADVISER_FORMAT:-text}"
+MODEL="${CLAUDE_ADVISOR_MODEL:-opus}"
+TOOLS="${CLAUDE_ADVISOR_TOOLS:-Read,Grep,Glob,WebFetch,WebSearch}"
+MAX_TURNS="${CLAUDE_ADVISOR_MAX_TURNS:-40}"
+FORMAT="${CLAUDE_ADVISOR_FORMAT:-text}"
 
 if ! command -v claude >/dev/null 2>&1; then
   echo "consult-claude: 'claude' (Claude Code CLI) not found on PATH." >&2
@@ -51,7 +51,7 @@ $CONTEXT
 --- END CONTEXT ---"
 fi
 
-SYS="You are a senior technical adviser for another AI coding agent. \
+SYS="You are a senior technical advisor for another AI coding agent. \
 Give rigorous, concrete analysis and a clear recommendation. Surface edge cases, \
 failure modes, and trade-offs; state assumptions explicitly. You are READ-ONLY: \
 do not create, modify, or delete any files, and do not run state-changing \

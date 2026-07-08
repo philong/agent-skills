@@ -1,14 +1,14 @@
 ---
 name: consult-gemini
 description: >-
-  Ask Gemini (a cloud model) for a second opinion on hard problems:
-  architecture/design choices, subtle bugs (races, ordering, lifecycle),
-  security review, cross-file reasoning, or sanity-checking a risky plan before
-  editing. Read-only — never changes files; prints analysis to stdout. Run
-  `consult-gemini` with the question.
+  Ask Gemini (an external model) for advice.
+  Invoke the advisor when defining system architecture, resolving multi-file dependency conflicts,
+  shifting design patterns, subtle bugs (races, ordering, lifecycle),
+  security review, cross-file reasoning, or sanity-checking a risky plan before editing.
+  Read-only — never changes files; prints analysis to stdout. Run `consult-gemini` with the question.
 license: MIT
 metadata:
-  role: adviser
+  role: advisor
   backend: antigravity-cli
 ---
 
@@ -36,7 +36,7 @@ lookups. Each call costs money + time — only use when reasoning pays off.
 `consult-gemini` script is available on PATH.
 
 ```sh
-# Question + file refs (The adviser reads them itself)
+# Question + file refs (The advisor reads them itself)
 consult-gemini "Review @src/.../DbHelper.java for thread-safety"
 
 # Pipe context (diff, log, plan) on stdin
@@ -53,6 +53,6 @@ Consults are long-running (model reads files, reasons, writes to stdout) and can
 
 ## Notes
 
-- Read-only by design: The adviser is instructed not to edit files. You own all edits.
+- Read-only by design: The advisor is instructed not to edit files. You own all edits.
 - Use `@path` refs instead of big inputs.
 - A local model under-triggers skills. If you want a consult, just run `consult-gemini` directly.

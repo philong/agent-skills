@@ -8,11 +8,11 @@
 #   ./consult-gemini "review this plan" < plan.md
 #
 # Env overrides:
-#   GEMINI_ADVISER_MODEL  default: Gemini 3.5 Flash (High)
+#   GEMINI_ADVISOR_MODEL  default: Gemini 3.5 Flash (High)
 
 set -euo pipefail
 
-MODEL="${GEMINI_ADVISER_MODEL:-Gemini 3.5 Flash (High)}"
+MODEL="${GEMINI_ADVISOR_MODEL:-Gemini 3.5 Flash (High)}"
 
 if ! command -v agy >/dev/null 2>&1; then
   echo "consult-gemini: 'agy' (Antigravity CLI) not found on PATH." >&2
@@ -36,7 +36,7 @@ if [ ! -t 0 ]; then
 fi
 
 # Compose the prompt.
-SYS="You are a senior technical adviser for another AI coding agent. \
+SYS="You are a senior technical advisor for another AI coding agent. \
 Give rigorous, concrete analysis and a clear recommendation. Surface edge cases, \
 failure modes, and trade-offs; state assumptions explicitly. You are READ-ONLY: \
 do not create, modify, or delete any files, and do not run state-changing \

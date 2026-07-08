@@ -1,14 +1,14 @@
 ---
 name: consult
 description: >-
-  Ask a cloud model for a second opinion on hard problems:
-  architecture/design choices, subtle bugs (races, ordering, lifecycle),
-  security review, cross-file reasoning, or sanity-checking a risky plan before
-  editing. Read-only — never changes files; prints analysis to stdout.
-  Run `consult` with the question.
+  Ask an external model for advice.
+  Invoke the advisor when defining system architecture, resolving multi-file dependency conflicts,
+  shifting design patterns, subtle bugs (races, ordering, lifecycle),
+  security review, cross-file reasoning, or sanity-checking a risky plan before editing.
+  Read-only — never changes files; prints analysis to stdout. Run `consult` with the question.
 license: MIT
 metadata:
-  role: adviser
+  role: advisor
   backend: antigravity-cli or claude-code-cli
 ---
 
@@ -16,7 +16,7 @@ metadata:
 
 You do the normal work. When something needs deeper reasoning,
 shell out to the frontier model for advice and read the answer.
-The adviser is pre-configured with read-only permissions.
+The advisor is pre-configured with read-only permissions.
 
 ## Use it for
 
@@ -36,7 +36,7 @@ lookups. Each call costs money + time — only use when reasoning pays off.
 `consult` script is available on PATH.
 
 ```sh
-# Question + file refs (The adviser reads them itself)
+# Question + file refs (The advisor reads them itself)
 consult "Review @src/.../DbHelper.java for thread-safety"
 
 # Pipe context (diff, log, plan) on stdin
@@ -56,6 +56,6 @@ Consults are long-running (model reads files, reasons, writes to stdout) and can
 
 ## Notes
 
-- Read-only by design: The adviser is instructed not to edit files. You own all edits.
+- Read-only by design: The advisor is instructed not to edit files. You own all edits.
 - Use `@path` refs instead of big inputs.
 - A local model under-triggers skills. If you want a consult, just run `consult` directly.
