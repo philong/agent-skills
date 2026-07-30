@@ -15,7 +15,7 @@ Use the `glab` CLI (installed & configured; ≠ `gh`, don't assume `gh` flags wo
    ```sh
    glab mr view <MR> --comments --output text -P 999
    glab mr diff <MR>
-   glab api projects/:id/merge_requests/<MR>/changes | jq '.changes[].new_path'  # changed filenames only
+   glab mr diff <MR> --raw | diffstat -l  # changed filenames only
    ```
 3. External links, related issues/MRs, issue tracker links → fetch. Commit hash → `git show <hash>`.
 4. Read involved code (Read/Grep/Glob) for context.

@@ -40,6 +40,6 @@ glab mr list
 glab mr view <MR>
 glab mr view <MR> --comments --output text -P 999
 glab mr diff <MR>
-glab api projects/:id/merge_requests/<MR>/changes | jq '.changes[].new_path'  # changed filenames only
+glab mr diff <MR> --raw | diffstat -l  # changed filenames only
 glab issue view <issue> --comments --output text -P 999
 ```
