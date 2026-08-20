@@ -8,11 +8,11 @@
 #   ./consult-gemini "review this plan" < plan.md
 #
 # Env overrides:
-#   GEMINI_ADVISOR_MODEL  default: Gemini 3.6 Flash (High)
+#   GEMINI_ADVISOR_MODEL  default: Gemini 3.7 Flash (High)
 
 set -euo pipefail
 
-MODEL="${GEMINI_ADVISOR_MODEL:-Gemini 3.6 Flash (High)}"
+MODEL="${GEMINI_ADVISOR_MODEL:-Gemini 3.7 Flash (High)}"
 
 if ! command -v agy >/dev/null 2>&1; then
   echo "consult-gemini: 'agy' (Antigravity CLI) not found on PATH." >&2
