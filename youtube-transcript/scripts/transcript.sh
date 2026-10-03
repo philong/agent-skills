@@ -78,8 +78,14 @@ read -r kind track orig code name < <(jq -r --arg want "$lang" '
         ])
       | first;
   def manual($m; $o): "manual \($m) \($o) \($m | sub("-[A-Za-z0-9_-]{11}$"; "")) \($subs[$m][0].name // "")";
-  (($auto | map(select(endswith("-orig"))) | first | values | rtrimstr("-orig"))
-     // .language // "-") as $orig
+  # Auto-dubbed videos have one "-orig" track per audio language; pick the one
+  # matching the original audio (language_preference 10), else the video language.
+  ((.formats // [] | map(select(.language_preference >= 10) | .language // empty) | first)
+     // .language) as $audio
+  | ($auto | map(select(endswith("-orig")) | rtrimstr("-orig"))) as $origs
+  | ((($audio | values | split("-")[0]) as $base
+       | $origs | map(select(split("-")[0] == $base)) | sort_by(. != $audio) | first)
+     // $origs[0] // .language // "-") as $orig
   | (if $want == "orig" then $orig else $want end) as $t
   | if ($manual + $auto | length) == 0 then "none - \($orig) -"
     elif $t == "-" and ($manual | length) > 0 then
