@@ -18,7 +18,7 @@ Run the bundled script (located in `scripts/` relative to this skill directory) 
 
 ## Output
 
-A header line, then one `[m:ss] text` line per caption. The header says where the text came from:
+A header line, then one `[m:ss] text` line per caption (`[h:mm:ss]` past one hour). The header says where the text came from:
 
 - `manual subtitles`: uploaded by the creator; most reliable.
 - `auto-generated, original language`: speech recognition. Expect misheard words, missing punctuation, and no speaker labels.
@@ -36,6 +36,7 @@ Mention the source to the user whenever it isn't manual subtitles.
 
 - "No '<lang>' captions": the message gives the original language and the manual subtitle languages. Tell the user and offer those. Don't silently switch languages.
 - "This video has no captions": say so; there is nothing to fetch.
+- "Video is unavailable or does not exist": the video was removed or the URL/ID is wrong. Ask the user to check the link.
 - "live stream" / "upcoming" / "stream just ended": no captions exist yet. Tell the user when to retry (after the stream ends, or later for processing); don't retry now.
 - "This is a playlist": show the user the listed videos and ask which one(s) they want. Fetch videos one at a time, never a whole playlist in a loop (YouTube rate-limits caption downloads).
 - "video is restricted (subscriber_only | premium_only | needs_auth | private)": the cookies' account can't watch it (e.g. members-only). Tell the user; retrying won't help.

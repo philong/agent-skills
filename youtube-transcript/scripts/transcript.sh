@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Usage: transcript.sh <youtube-url> [lang|orig] [extra yt-dlp args...]
 # lang defaults to "orig": the language spoken in the video.
-# Prints a header describing the track, then one "[m:ss] text" line per caption.
+# Prints a header describing the track, then one "[m:ss] text" line per caption
+# ("[h:mm:ss]" past one hour).
 set -euo pipefail
 
 if [[ $# -lt 1 ]]; then
@@ -10,8 +11,13 @@ if [[ $# -lt 1 ]]; then
 fi
 
 url=$1
-lang=${2:-orig}
-shift $(( $# >= 2 ? 2 : 1 ))
+shift
+# A leading dash means yt-dlp args follow with no language given.
+lang=orig
+if [[ $# -gt 0 && $1 != -* ]]; then
+  lang=$1
+  shift
+fi
 
 for cmd in yt-dlp jq; do
   command -v "$cmd" >/dev/null || { echo "Missing dependency: $cmd" >&2; exit 1; }
@@ -102,6 +108,9 @@ case $kind in
       echo "No captions yet: the stream just ended and YouTube is still processing it. Try again later." >&2
     elif [[ $formats -eq 0 && $availability =~ ^(subscriber_only|premium_only|needs_auth|private)$ ]]; then
       echo "No captions available: video is restricted ($availability). The cookies' account must have access." >&2
+    elif [[ $(jq -r '.channel_id // ""' "$dir/info.json") == "" ]]; then
+      # A removed or nonexistent video yields a stub with no channel.
+      echo "Video is unavailable or does not exist." >&2
     else
       echo "This video has no captions." >&2
     fi
@@ -134,6 +143,10 @@ case $kind in
 esac
 echo "[Transcript language: $code — $desc]"
 echo
-jq -r '.events[] | select(.segs) | ((.tStartMs / 1000 | floor) as $s
-  | "[\($s / 60 | floor):\($s % 60 | tostring | if length < 2 then "0" + . else . end)] "
-  + ([.segs[].utf8] | join("") | gsub("\\s+"; " ")))' "$file" | grep -v '\] *$'
+jq -r 'def pad: tostring | if length < 2 then "0" + . else . end;
+  .events[] | select(.segs)
+  | ([.segs[].utf8] | join("") | gsub("\\s+"; " ") | ltrimstr(" ") | rtrimstr(" ")) as $text
+  | select($text != "")
+  | (.tStartMs / 1000 | floor) as $s
+  | (if $s >= 3600 then "\($s / 3600 | floor):\($s % 3600 / 60 | floor | pad)" else "\($s / 60 | floor)" end) as $min
+  | "[\($min):\($s % 60 | pad)] \($text)"' "$file"
