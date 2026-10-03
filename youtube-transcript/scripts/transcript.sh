@@ -39,6 +39,8 @@ if [[ -f $cookies ]]; then
   cookie_args=(--cookies "$dir/cookies.txt")
 fi
 
+# Empty arrays are expanded as ${a[@]+"${a[@]}"}: bash < 4.4 (macOS) treats
+# "${a[@]}" as unbound under set -u.
 # YouTube's JS challenges need a runtime; yt-dlp only enables deno by default.
 js_args=()
 for rt in deno node bun; do
@@ -48,7 +50,7 @@ done
 # --ignore-no-formats-error: if the JS challenges can't be solved, format
 # extraction fails but the subtitle tracks are usually still available.
 common=(-q --no-warnings --skip-download --ignore-no-formats-error
-  "${js_args[@]}" "${cookie_args[@]}" "$@")
+  ${js_args[@]+"${js_args[@]}"} ${cookie_args[@]+"${cookie_args[@]}"} "$@")
 
 # 1. Extract metadata once and pick the track.
 # --no-playlist: watch?v=X&list=Y fetches only X. --flat-playlist: a playlist
@@ -62,8 +64,9 @@ if [[ $(jq -r '._type // "video"' "$dir/info.json") == playlist ]]; then
 fi
 
 # Outputs "<kind> <track> <orig> <code> [<track name>]":
-# kind is manual | auto | translated | missing | none.
-# The auto-caption track ending in "-orig" is speech recognition in the spoken language.
+# kind is manual | auto | dubbed | translated | missing | none.
+# The auto-caption track ending in "-orig" is speech recognition in the spoken language;
+# on auto-dubbed videos, other "-orig" tracks transcribe the AI-dubbed audio.
 read -r kind track orig code name < <(jq -r --arg want "$lang" '
   (.subtitles // {} | del(.live_chat)) as $subs
   | ($subs | keys) as $manual
@@ -93,7 +96,8 @@ read -r kind track orig code name < <(jq -r --arg want "$lang" '
       manual(best("en") // $manual[0]; "-")
     elif $t == "-" then "missing - - -"
     elif best($t) then manual(best($t); $orig)
-    elif ($auto | index($t + "-orig")) then "auto \($t)-orig \($orig) \($t)"
+    elif ($auto | index($t + "-orig")) then
+      (if $t == $orig then "auto" else "dubbed" end) + " \($t)-orig \($orig) \($t)"
     elif ($auto | index($t)) then
       (if $t == $orig then "auto" else "translated" end) + " \($t) \($orig) \($t)"
     else "missing \($t) \($orig) \($t)" end
@@ -145,6 +149,7 @@ case $kind in
     [[ -n $name ]] && desc+=" \"$name\""
     [[ $orig == - ]] && desc+="; original language unknown" ;;
   auto) desc="auto-generated, original language" ;;
+  dubbed) desc="auto-generated from AI-dubbed audio; original language: $orig" ;;
   translated) desc="machine-translated from $orig auto-captions" ;;
 esac
 echo "[Transcript language: $code — $desc]"

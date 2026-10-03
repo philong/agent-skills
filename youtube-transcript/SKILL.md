@@ -5,10 +5,10 @@ description: Fetch a YouTube video's captions/transcript as timestamped text usi
 
 # YouTube transcript
 
-Run the bundled script (located in `scripts/` relative to this skill directory) and save the output to a temporary file:
+Run the bundled script (located in `scripts/` relative to this skill directory) and save the output to a unique temporary file (your session's scratchpad directory if you have one, else `mktemp`; not a fixed `/tmp` name, which concurrent sessions would overwrite):
 
 ```bash
-<skill_dir>/scripts/transcript.sh "<url>" [lang|orig] [extra yt-dlp args...] > /tmp/transcript.txt
+out=$(mktemp) && <skill_dir>/scripts/transcript.sh "<url>" [lang|orig] [extra yt-dlp args...] > "$out"; echo "$out"
 ```
 
 - `lang` defaults to `orig`: the language spoken in the video. Fetch the original even when the user wants another language, and translate it yourself. YouTube's machine translation of auto-captions is poor.
@@ -22,6 +22,7 @@ A header line, then one `[m:ss] text` line per caption (`[h:mm:ss]` past one hou
 
 - `manual subtitles`: uploaded by the creator; most reliable.
 - `auto-generated, original language`: speech recognition. Expect misheard words, missing punctuation, and no speaker labels.
+- `auto-generated from AI-dubbed audio`: speech recognition of YouTube's AI dub in another language, not what was said. Auto-dubbed videos have one such track per dub language; the default `orig` picks the original-audio track. Tell the user, and offer the original.
 - `machine-translated from <code> auto-captions`: speech recognition, then machine translation. Don't quote it as what was said; tell the user, and offer the original.
 - `original language unknown`: no auto-captions to detect it from; a manual track was picked (English if available).
 
