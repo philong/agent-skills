@@ -67,7 +67,9 @@ fi
 # kind is manual | auto | dubbed | translated | missing | none.
 # The auto-caption track ending in "-orig" is speech recognition in the spoken language;
 # on auto-dubbed videos, other "-orig" tracks transcribe the AI-dubbed audio.
-read -r kind track orig code name < <(jq -r --arg want "$lang" '
+# Captured first: with "read < <(jq ...)", a jq failure leaves read at EOF and
+# set -e exits with no message.
+if ! selection=$(jq -r --arg want "$lang" '
   (.subtitles // {} | del(.live_chat)) as $subs
   | ($subs | keys) as $manual
   | (.automatic_captions // {} | keys) as $auto
@@ -101,7 +103,11 @@ read -r kind track orig code name < <(jq -r --arg want "$lang" '
     elif ($auto | index($t)) then
       (if $t == $orig then "auto" else "translated" end) + " \($t) \($orig) \($t)"
     else "missing \($t) \($orig) \($t)" end
-' "$dir/info.json")
+' "$dir/info.json"); then
+  echo "Could not pick a caption track from the video metadata." >&2
+  exit 1
+fi
+read -r kind track orig code name <<< "$selection"
 
 case $kind in
   none)
