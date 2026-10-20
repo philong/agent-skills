@@ -1,6 +1,6 @@
 ---
 name: glab-mr
-description: Review Merge Request on GitLab. Use this skill when the user wants to review, analyze, or comment on a GitLab merge request (MR). Triggers on `/glab-mr <MR-number>`.
+description: Review Merge Request on GitLab. Use this skill when the user wants to review, analyze, or comment on a GitLab merge request (MR). Triggers on `/glab-mr [MR-number]`.
 license: Apache-2.0 (see LICENSE)
 metadata:
   source: Modified from https://github.com/cline/cline/blob/main/.clinerules/workflows/pr-review.md
@@ -12,6 +12,7 @@ metadata:
 Use the `glab` CLI (already auth'd; ≠ `gh`, don't assume `gh` flags work).
 
 ## 1. Gather
+No MR number given → run `glab mr view` (no arg = MR of current branch) and take the `!<number>` from its output.
 ```sh
 glab mr view <MR> --comments --output text -P 999   # title, desc, comments
 glab mr diff <MR>                                   # full diff
