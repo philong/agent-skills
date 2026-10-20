@@ -14,7 +14,7 @@ out=$(mktemp) && <skill_dir>/scripts/transcript.sh "<url>" [lang|orig] [extra yt
 - `lang` defaults to `orig`: the language spoken in the video. Fetch the original even when the user wants another language, and translate it yourself. YouTube's machine translation of auto-captions is poor.
 - Pass a language code only when the user explicitly wants YouTube's track in that language (e.g. creator-made subtitles).
 - Requires `yt-dlp` and `jq` on PATH, plus a JS runtime (deno, node, or bun; first found is used) for YouTube's challenges.
-- Cookies: automatically uses `~/.config/youtube-transcript/cookies.txt` (Netscape format) if it exists; override with `YT_COOKIES_FILE=<path>`. Never print or read the cookie file's contents.
+- Cookies: automatically uses `~/.config/youtube-transcript/cookies.txt` (Netscape format) if it exists; override with `YT_COOKIES_FILE=<path>`. After a successful run the file is replaced with the cookies YouTube refreshed. Never print or read the cookie file's contents.
 
 ## Output
 

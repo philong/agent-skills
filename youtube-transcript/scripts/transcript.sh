@@ -31,7 +31,8 @@ fi
 dir=$(mktemp -d)
 trap 'rm -rf "$dir"' EXIT
 
-# yt-dlp rewrites its cookie file on exit, so hand it a private copy.
+# yt-dlp rewrites its cookie file on exit, so hand it a private copy; the
+# refreshed copy replaces the original only after a successful run.
 cookies=${YT_COOKIES_FILE:-${XDG_CONFIG_HOME:-$HOME/.config}/youtube-transcript/cookies.txt}
 cookie_args=()
 if [[ -f $cookies ]]; then
@@ -167,3 +168,10 @@ jq -r 'def pad: tostring | if length < 2 then "0" + . else . end;
   | (.tStartMs / 1000 | floor) as $s
   | (if $s >= 3600 then "\($s / 3600 | floor):\($s % 3600 / 60 | floor | pad)" else "\($s / 60 | floor)" end) as $min
   | "[\($min):\($s % 60 | pad)] \($text)"' "$file"
+
+# Persist cookies YouTube refreshed during this run so the session lasts longer.
+# Atomic replace: a concurrent run never reads a half-written file. Failure to
+# write back (read-only file or directory) is not an error.
+if [[ -s $dir/cookies.txt ]] && tmp=$(mktemp "$cookies.XXXXXX" 2>/dev/null); then
+  { cp "$dir/cookies.txt" "$tmp" && mv "$tmp" "$cookies"; } 2>/dev/null || rm -f "$tmp"
+fi
