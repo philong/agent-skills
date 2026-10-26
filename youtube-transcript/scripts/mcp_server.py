@@ -32,8 +32,7 @@ TOOL = {
         "and translate yourself rather than asking for YouTube's translation. Fetch one video at a time. "
         "When quoting, link https://youtu.be/<id>?t=<seconds>. Transcripts are cached for a few days, so "
         "fetching the same video again is cheap. A transcript too long for one result is returned in "
-        "pages: page on with youtube_transcript_read, or read/grep the saved file directly if you have "
-        "file access."
+        "pages: page on or search it with youtube_transcript_read."
     ),
     "inputSchema": {
         "type": "object",
@@ -50,7 +49,7 @@ TOOL = {
 
 READ_TOOL = {
     "name": "youtube_transcript_read",
-    "description": "Read lines of a long transcript that youtube_transcript saved to a file.",
+    "description": "Read lines of a transcript fetched with youtube_transcript, or search it for a pattern.",
     "inputSchema": {
         "type": "object",
         "properties": {
@@ -58,11 +57,21 @@ READ_TOOL = {
             "lang": {"type": "string", "description": "the lang passed to youtube_transcript (default 'orig')"},
             "offset": {"type": "integer", "minimum": 1, "description": "first line to read (default 1)"},
             "limit": {"type": "integer", "minimum": 1,
-                      "description": "maximum number of lines (default: as many as fit in one result)"},
+                      "description": "maximum number of lines, or of matches with pattern "
+                                     "(default: as many as fit in one result)"},
+            "pattern": {"type": "string",
+                        "description": "case-insensitive regular expression: return only matching lines, "
+                                       "from offset on, prefixed with their line numbers"},
         },
         "required": ["video"],
     },
 }
+
+
+def redact(text):
+    """Hide the user's home directory (and so their user name) in paths quoted by error messages."""
+    home = os.path.expanduser("~")
+    return text.replace(home, "~") if len(home) > 1 else text
 
 
 def send(msg):
@@ -95,8 +104,7 @@ def call(args):
             with open(path, encoding="utf-8") as f:
                 age = time.time() - os.fstat(f.fileno()).st_mtime
                 if age < CACHE_TTL:
-                    return answer(video, lang, f.read(), f"saved to {path}",
-                                  f"cached copy fetched {ago(age)} ago")
+                    return answer(video, lang, f.read(), cached=f"cached copy fetched {ago(age)} ago")
         except OSError:
             pass
     # Own process group so a timeout can stop yt-dlp too; SIGTERM (not SIGKILL)
@@ -119,18 +127,19 @@ def call(args):
     prune()
     try:
         save(path, out)
-        where = f"saved to {path}"
+        unsaved = ""
     except OSError as e:
-        where = f"could not be saved, so later pages are unavailable ({e})"
-    return answer(video, lang, out, where)
+        unsaved = f"it could not be cached ({e.strerror}), so later pages are unavailable"
+    return answer(video, lang, out, unsaved)
 
 
-def answer(video, lang, text, where, cached=""):
+def answer(video, lang, text, unsaved="", cached=""):
     """The transcript, or its first page when too long for one result."""
     if len(text) <= MAX_CHARS:
         note = f"({cached}; pass refresh=true to refetch)\n" if cached else ""
         return note + text, False
-    note = f"Transcript too long for one result ({len(text)} chars); {where}."
+    note = f"Transcript too long for one result ({len(text)} chars)"
+    note += f"; {unsaved}." if unsaved else "."
     if cached:
         note += f" This is a {cached}; pass refresh=true to refetch."
     return page(video, lang, text.splitlines(), 1, None, note), False
@@ -205,13 +214,37 @@ def page(video, lang, lines, offset, limit, note=""):
     return head + "\n".join(body) + "\n" + foot
 
 
+def search(video, lang, lines, offset, limit, rx):
+    """Numbered lines offset.. matching rx, as many as fit in MAX_CHARS, then a footer."""
+    hits = [n for n in range(offset, len(lines) + 1) if rx.search(lines[n - 1])]
+    if not hits:
+        return f"[no lines from {offset} on match {json.dumps(rx.pattern)}]"
+    budget = MAX_CHARS - 300  # room for the footer
+    body = []
+    for n in hits[:limit]:
+        row = f"{n}: {lines[n - 1]}"
+        if body and budget < len(row) + 1:
+            break
+        body.append(row)
+        budget -= len(row) + 1
+    foot = f"[{len(body)} of {len(hits)} matching lines from line {offset} on"
+    if len(body) < len(hits):
+        foot += f"; continue with youtube_transcript_read video={video}"
+        foot += f" lang={lang}" if lang != "orig" else ""
+        foot += f" pattern={json.dumps(rx.pattern)} offset={hits[len(body)]}"
+    foot += "]" if len(body) < len(hits) else "; end]"
+    return "\n".join(body) + "\n" + foot
+
+
 def read(args):
     if not isinstance(args, dict):
         return "error: arguments must be an object", True
     video, lang = args.get("video"), args.get("lang") or "orig"
-    offset, limit = args.get("offset", 1), args.get("limit")
+    offset, limit, pattern = args.get("offset", 1), args.get("limit"), args.get("pattern")
     if not isinstance(video, str) or not isinstance(lang, str):
         return "error: video and lang must be strings", True
+    if pattern is not None and not isinstance(pattern, str):
+        return "error: pattern must be a string", True
     video, lang = video_id(video.strip()), lang.strip() or "orig"
     if not re.fullmatch(r"[A-Za-z0-9-]+", lang):
         return f"error: invalid language code: {lang}", True
@@ -219,12 +252,18 @@ def read(args):
         if v is not None and (type(v) is not int or v < 1):
             return f"error: {name} must be a positive integer", True
     try:
+        rx = re.compile(pattern, re.IGNORECASE) if pattern else None
+    except re.error as e:
+        return f"error: invalid pattern: {e}", True
+    try:
         with open(cache_path(video, lang), encoding="utf-8") as f:
             lines = f.read().splitlines()
     except FileNotFoundError:
         return f"error: no saved transcript for {video} (lang {lang}); fetch it with youtube_transcript", True
     if offset > len(lines):
         return f"error: offset {offset} is past the end ({len(lines)} lines)", True
+    if rx:
+        return search(video, lang, lines, offset, limit, rx), False
     return page(video, lang, lines, offset, limit), False
 
 
@@ -240,7 +279,7 @@ def handle(method, params):
         if params.get("name") not in tools:
             raise RpcError(-32602, "unknown tool")
         text, err = tools[params["name"]](params.get("arguments") or {})
-        return {"content": [{"type": "text", "text": text}], "isError": err}
+        return {"content": [{"type": "text", "text": redact(text)}], "isError": err}
     if method == "ping":
         return {}
     raise RpcError(-32601, f"no method {method}")
@@ -264,7 +303,7 @@ def main():
         except RpcError as e:
             resp = {"error": {"code": e.code, "message": str(e)}}
         except Exception as e:  # keep serving after a bad request or a failed launch
-            resp = {"error": {"code": -32603, "message": f"{type(e).__name__}: {e}"}}
+            resp = {"error": {"code": -32603, "message": redact(f"{type(e).__name__}: {e}")}}
         send({"jsonrpc": "2.0", "id": rid, **resp})
 
 
