@@ -1,25 +1,27 @@
 #!/usr/bin/env python3
 """MCP stdio server exposing the youtube-transcript skill's transcript.sh as two tools:
 youtube_transcript, and youtube_transcript_read to page through transcripts too long for one result."""
-import atexit
+import hashlib
 import json
 import os
 import re
-import shutil
 import signal
 import subprocess
 import sys
 import tempfile
+import time
 
 SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "transcript.sh")
 TIMEOUT = 180
 # Longest text one result may carry; MCP clients truncate or reject larger results.
 MAX_CHARS = int(os.environ.get("YT_TRANSCRIPT_MAX_CHARS") or 50000)
 
-# Transcripts over MAX_CHARS are saved here until the server exits, keyed by (video, lang);
-# youtube_transcript_read serves only these files.
-spill_dir = None
-spilled = {}
+# Every fetched transcript is saved here as <video>.<lang>.txt, shared by all server instances:
+# a repeated request is answered from the file, and youtube_transcript_read pages through it.
+CACHE_DIR = os.environ.get("YT_TRANSCRIPT_CACHE_DIR") or os.path.join(
+    os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"), "youtube-transcript")
+# Files older than this are refetched instead of served, and deleted on the next fetch.
+CACHE_TTL = float(os.environ.get("YT_TRANSCRIPT_CACHE_DAYS") or 7) * 86400
 
 TOOL = {
     "name": "youtube_transcript",
@@ -28,9 +30,10 @@ TOOL = {
         "The header says the source: manual subtitles are reliable; auto-generated or machine-translated "
         "tracks are not what was said verbatim, so tell the user. Fetch the original language (default) "
         "and translate yourself rather than asking for YouTube's translation. Fetch one video at a time. "
-        "When quoting, link https://youtu.be/<id>?t=<seconds>. A transcript too long for one result is "
-        "saved to a file and returned in pages: page on with youtube_transcript_read, or read/grep the "
-        "file directly if you have file access."
+        "When quoting, link https://youtu.be/<id>?t=<seconds>. Transcripts are cached for a few days, so "
+        "fetching the same video again is cheap. A transcript too long for one result is returned in "
+        "pages: page on with youtube_transcript_read, or read/grep the saved file directly if you have "
+        "file access."
     ),
     "inputSchema": {
         "type": "object",
@@ -38,6 +41,8 @@ TOOL = {
             "url": {"type": "string", "description": "youtube.com or youtu.be link, or a video id"},
             "lang": {"type": "string", "description": "'orig' (default, spoken language) or a language code "
                                                       "only when the user explicitly wants that track"},
+            "refresh": {"type": "boolean", "description": "refetch even if a cached copy exists "
+                                                          "(e.g. captions were added or fixed since)"},
         },
         "required": ["url"],
     },
@@ -80,10 +85,20 @@ def call(args):
     if not isinstance(lang, str):
         return "error: lang must be a string", True
     url, lang = url.strip(), lang.strip() or "orig"
-    # transcript.sh forwards a dash-led second argument to yt-dlp as options;
-    # it validates the language code itself.
-    if lang.startswith("-"):
+    # transcript.sh would forward a dash-led second argument to yt-dlp as options.
+    if lang.startswith("-") or not re.fullmatch(r"[A-Za-z0-9-]+", lang):
         return f"error: invalid language code: {lang}", True
+    video = video_id(url)
+    path = cache_path(video, lang)
+    if not args.get("refresh"):
+        try:
+            with open(path, encoding="utf-8") as f:
+                age = time.time() - os.fstat(f.fileno()).st_mtime
+                if age < CACHE_TTL:
+                    return answer(video, lang, f.read(), f"saved to {path}",
+                                  f"cached copy fetched {ago(age)} ago")
+        except OSError:
+            pass
     # Own process group so a timeout can stop yt-dlp too; SIGTERM (not SIGKILL)
     # lets transcript.sh's EXIT trap delete its private cookie copy.
     p = subprocess.Popen([SCRIPT, url, lang], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
@@ -101,9 +116,32 @@ def call(args):
         return f"error: timed out after {TIMEOUT} s", True
     if p.returncode != 0:
         return (err or out or f"exit {p.returncode}").strip(), True
-    if len(out) <= MAX_CHARS:
-        return out, False
-    return spill(video_id(url), lang, out), False
+    prune()
+    try:
+        save(path, out)
+        where = f"saved to {path}"
+    except OSError as e:
+        where = f"could not be saved, so later pages are unavailable ({e})"
+    return answer(video, lang, out, where)
+
+
+def answer(video, lang, text, where, cached=""):
+    """The transcript, or its first page when too long for one result."""
+    if len(text) <= MAX_CHARS:
+        note = f"({cached}; pass refresh=true to refetch)\n" if cached else ""
+        return note + text, False
+    note = f"Transcript too long for one result ({len(text)} chars); {where}."
+    if cached:
+        note += f" This is a {cached}; pass refresh=true to refetch."
+    return page(video, lang, text.splitlines(), 1, None, note), False
+
+
+def ago(seconds):
+    if seconds < 3600:
+        return f"{seconds // 60:.0f} min"
+    if seconds < 86400:
+        return f"{seconds // 3600:.0f} h"
+    return f"{seconds // 86400:.0f} d"
 
 
 def video_id(url):
@@ -113,21 +151,39 @@ def video_id(url):
     return m.group(1) if m else url
 
 
-def spill(video, lang, text):
-    global spill_dir
-    if spill_dir is None:
-        spill_dir = tempfile.mkdtemp(prefix="youtube-transcript-")
-        atexit.register(shutil.rmtree, spill_dir, True)
-    path = spilled.get((video, lang))
-    if path is None:  # a refetch overwrites the earlier file
-        prefix = f"{video}.{lang}." if re.fullmatch(r"[\w-]{11}", video) else None
-        fd, path = tempfile.mkstemp(prefix=prefix, suffix=".txt", dir=spill_dir)
-        os.close(fd)
-        spilled[video, lang] = path
-    with open(path, "w", encoding="utf-8") as f:
-        f.write(text)
-    return page(video, lang, text.splitlines(), 1, None,
-                f"Transcript too long for one result ({len(text)} chars); saved to {path}.")
+def cache_path(video, lang):
+    """The cache file for a video id (or, when no id was found, the url) and a validated lang."""
+    if not re.fullmatch(r"[\w-]{11}", video):
+        video = "url-" + hashlib.sha256(video.encode()).hexdigest()[:16]
+    return os.path.join(CACHE_DIR, f"{video}.{lang}.txt")
+
+
+def save(path, text):
+    """Write atomically, so another server instance never reads a half-written file."""
+    os.makedirs(CACHE_DIR, mode=0o700, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(prefix=".", suffix=".tmp", dir=CACHE_DIR)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(text)
+        os.replace(tmp, path)
+    except BaseException:
+        os.unlink(tmp)
+        raise
+
+
+def prune():
+    """Delete cached transcripts (and leftover temp files) older than CACHE_TTL."""
+    cutoff = time.time() - CACHE_TTL
+    try:
+        entries = list(os.scandir(CACHE_DIR))
+    except OSError:
+        return
+    for e in entries:
+        try:
+            if e.is_file(follow_symlinks=False) and e.stat(follow_symlinks=False).st_mtime < cutoff:
+                os.unlink(e.path)
+        except OSError:
+            pass
 
 
 def page(video, lang, lines, offset, limit, note=""):
@@ -157,15 +213,16 @@ def read(args):
     if not isinstance(video, str) or not isinstance(lang, str):
         return "error: video and lang must be strings", True
     video, lang = video_id(video.strip()), lang.strip() or "orig"
-    path = spilled.get((video, lang))
-    if path is None:
-        saved = ", ".join(f"{v} (lang {l})" for v, l in spilled) or "none"
-        return f"error: no saved transcript for {video} (lang {lang}) in this session; saved: {saved}", True
+    if not re.fullmatch(r"[A-Za-z0-9-]+", lang):
+        return f"error: invalid language code: {lang}", True
     for name, v in (("offset", offset), ("limit", limit)):
         if v is not None and (type(v) is not int or v < 1):
             return f"error: {name} must be a positive integer", True
-    with open(path, encoding="utf-8") as f:
-        lines = f.read().splitlines()
+    try:
+        with open(cache_path(video, lang), encoding="utf-8") as f:
+            lines = f.read().splitlines()
+    except FileNotFoundError:
+        return f"error: no saved transcript for {video} (lang {lang}); fetch it with youtube_transcript", True
     if offset > len(lines):
         return f"error: offset {offset} is past the end ({len(lines)} lines)", True
     return page(video, lang, lines, offset, limit), False
@@ -190,8 +247,7 @@ def handle(method, params):
 
 
 def main():
-    # Exit through atexit on SIGTERM too, so spilled transcripts are deleted.
-    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+    prune()
     for line in sys.stdin:
         try:
             req = json.loads(line)
