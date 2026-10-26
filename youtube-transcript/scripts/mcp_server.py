@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""MCP stdio server exposing the youtube-transcript skill's transcript.sh as two tools:
-youtube_transcript, and youtube_transcript_read to page through transcripts too long for one result."""
+"""MCP stdio server exposing the youtube-transcript skill's transcript.sh as one tool, youtube_transcript,
+which also pages through and searches transcripts too long for one result."""
 import hashlib
 import json
 import os
@@ -17,7 +17,7 @@ TIMEOUT = 180
 MAX_CHARS = int(os.environ.get("YT_TRANSCRIPT_MAX_CHARS") or 50000)
 
 # Every fetched transcript is saved here as <video>.<lang>.txt, shared by all server instances:
-# a repeated request is answered from the file, and youtube_transcript_read pages through it.
+# a repeated request, such as one for a later page, is answered from the file.
 CACHE_DIR = os.environ.get("YT_TRANSCRIPT_CACHE_DIR") or os.path.join(
     os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"), "youtube-transcript")
 # Files older than this are refetched instead of served, and deleted on the next fetch.
@@ -32,7 +32,7 @@ TOOL = {
         "and translate yourself rather than asking for YouTube's translation. Fetch one video at a time. "
         "When quoting, link https://youtu.be/<id>?t=<seconds>. Transcripts are cached for a few days, so "
         "fetching the same video again is cheap. A transcript too long for one result is returned in "
-        "pages: page on or search it with youtube_transcript_read."
+        "pages: page on with offset, or search it with pattern."
     ),
     "inputSchema": {
         "type": "object",
@@ -42,19 +42,6 @@ TOOL = {
                                                       "only when the user explicitly wants that track"},
             "refresh": {"type": "boolean", "description": "refetch even if a cached copy exists "
                                                           "(e.g. captions were added or fixed since)"},
-        },
-        "required": ["url"],
-    },
-}
-
-READ_TOOL = {
-    "name": "youtube_transcript_read",
-    "description": "Read lines of a transcript fetched with youtube_transcript, or search it for a pattern.",
-    "inputSchema": {
-        "type": "object",
-        "properties": {
-            "video": {"type": "string", "description": "the video id (or url) passed to youtube_transcript"},
-            "lang": {"type": "string", "description": "the lang passed to youtube_transcript (default 'orig')"},
             "offset": {"type": "integer", "minimum": 1, "description": "first line to read (default 1)"},
             "limit": {"type": "integer", "minimum": 1,
                       "description": "maximum number of lines, or of matches with pattern "
@@ -63,7 +50,7 @@ READ_TOOL = {
                         "description": "case-insensitive regular expression: return only matching lines, "
                                        "from offset on, prefixed with their line numbers"},
         },
-        "required": ["video"],
+        "required": ["url"],
     },
 }
 
@@ -89,22 +76,48 @@ def call(args):
     if not isinstance(args, dict):
         return "error: arguments must be an object", True
     url, lang = args.get("url"), args.get("lang") or "orig"
+    offset, limit, pattern = args.get("offset"), args.get("limit"), args.get("pattern")
     if not isinstance(url, str) or not url.strip():
         return "error: a YouTube url is required", True
     if not isinstance(lang, str):
         return "error: lang must be a string", True
+    if pattern is not None and not isinstance(pattern, str):
+        return "error: pattern must be a string", True
     url, lang = url.strip(), lang.strip() or "orig"
     # transcript.sh would forward a dash-led second argument to yt-dlp as options.
     if lang.startswith("-") or not re.fullmatch(r"[A-Za-z0-9-]+", lang):
         return f"error: invalid language code: {lang}", True
+    for name, v in (("offset", offset), ("limit", limit)):
+        if v is not None and (type(v) is not int or v < 1):
+            return f"error: {name} must be a positive integer", True
+    try:
+        rx = re.compile(pattern, re.IGNORECASE) if pattern else None
+    except re.error as e:
+        return f"error: invalid pattern: {e}", True
     video = video_id(url)
+    text, err, unsaved, cached = load(url, video, lang, args.get("refresh"))
+    if err:
+        return text, True
+    if rx is None and offset is None and limit is None:
+        return answer(video, lang, text, unsaved, cached)
+    lines = text.splitlines()
+    offset = offset or 1
+    if offset > len(lines):
+        return f"error: offset {offset} is past the end ({len(lines)} lines)", True
+    if rx:
+        return search(video, lang, lines, offset, limit, rx), False
+    return page(video, lang, lines, offset, limit), False
+
+
+def load(url, video, lang, refresh):
+    """(text, is_error, unsaved note, cached note): the cached transcript if fresh, else a new fetch."""
     path = cache_path(video, lang)
-    if not args.get("refresh"):
+    if not refresh:
         try:
             with open(path, encoding="utf-8") as f:
                 age = time.time() - os.fstat(f.fileno()).st_mtime
                 if age < CACHE_TTL:
-                    return answer(video, lang, f.read(), cached=f"cached copy fetched {ago(age)} ago")
+                    return f.read(), False, "", f"cached copy fetched {ago(age)} ago"
         except OSError:
             pass
     # Own process group so a timeout can stop yt-dlp too; SIGTERM (not SIGKILL)
@@ -121,16 +134,16 @@ def call(args):
         except subprocess.TimeoutExpired:
             os.killpg(p.pid, signal.SIGKILL)
             p.communicate()
-        return f"error: timed out after {TIMEOUT} s", True
+        return f"error: timed out after {TIMEOUT} s", True, "", ""
     if p.returncode != 0:
-        return (err or out or f"exit {p.returncode}").strip(), True
+        return (err or out or f"exit {p.returncode}").strip(), True, "", ""
     prune()
     try:
         save(path, out)
         unsaved = ""
     except OSError as e:
-        unsaved = f"it could not be cached ({e.strerror}), so later pages are unavailable"
-    return answer(video, lang, out, unsaved)
+        unsaved = f"it could not be cached ({e.strerror}), so each further page refetches it"
+    return out, False, unsaved, ""
 
 
 def answer(video, lang, text, unsaved="", cached=""):
@@ -207,7 +220,7 @@ def page(video, lang, lines, offset, limit, note=""):
         i += 1
     foot = f"[lines {offset}-{i} of {len(lines)}"
     if i < len(lines):
-        foot += f"; continue with youtube_transcript_read video={video}"
+        foot += f"; continue with youtube_transcript url={video}"
         foot += f" lang={lang}" if lang != "orig" else ""
         foot += f" offset={i + 1}"
     foot += "]" if i < len(lines) else "; end]"
@@ -229,42 +242,11 @@ def search(video, lang, lines, offset, limit, rx):
         budget -= len(row) + 1
     foot = f"[{len(body)} of {len(hits)} matching lines from line {offset} on"
     if len(body) < len(hits):
-        foot += f"; continue with youtube_transcript_read video={video}"
+        foot += f"; continue with youtube_transcript url={video}"
         foot += f" lang={lang}" if lang != "orig" else ""
         foot += f" pattern={json.dumps(rx.pattern)} offset={hits[len(body)]}"
     foot += "]" if len(body) < len(hits) else "; end]"
     return "\n".join(body) + "\n" + foot
-
-
-def read(args):
-    if not isinstance(args, dict):
-        return "error: arguments must be an object", True
-    video, lang = args.get("video"), args.get("lang") or "orig"
-    offset, limit, pattern = args.get("offset", 1), args.get("limit"), args.get("pattern")
-    if not isinstance(video, str) or not isinstance(lang, str):
-        return "error: video and lang must be strings", True
-    if pattern is not None and not isinstance(pattern, str):
-        return "error: pattern must be a string", True
-    video, lang = video_id(video.strip()), lang.strip() or "orig"
-    if not re.fullmatch(r"[A-Za-z0-9-]+", lang):
-        return f"error: invalid language code: {lang}", True
-    for name, v in (("offset", offset), ("limit", limit)):
-        if v is not None and (type(v) is not int or v < 1):
-            return f"error: {name} must be a positive integer", True
-    try:
-        rx = re.compile(pattern, re.IGNORECASE) if pattern else None
-    except re.error as e:
-        return f"error: invalid pattern: {e}", True
-    try:
-        with open(cache_path(video, lang), encoding="utf-8") as f:
-            lines = f.read().splitlines()
-    except FileNotFoundError:
-        return f"error: no saved transcript for {video} (lang {lang}); fetch it with youtube_transcript", True
-    if offset > len(lines):
-        return f"error: offset {offset} is past the end ({len(lines)} lines)", True
-    if rx:
-        return search(video, lang, lines, offset, limit, rx), False
-    return page(video, lang, lines, offset, limit), False
 
 
 def handle(method, params):
@@ -273,12 +255,11 @@ def handle(method, params):
                 "capabilities": {"tools": {}},
                 "serverInfo": {"name": "youtube-transcript", "version": "1.0"}}
     if method == "tools/list":
-        return {"tools": [TOOL, READ_TOOL]}
+        return {"tools": [TOOL]}
     if method == "tools/call":
-        tools = {TOOL["name"]: call, READ_TOOL["name"]: read}
-        if params.get("name") not in tools:
+        if params.get("name") != TOOL["name"]:
             raise RpcError(-32602, "unknown tool")
-        text, err = tools[params["name"]](params.get("arguments") or {})
+        text, err = call(params.get("arguments") or {})
         return {"content": [{"type": "text", "text": redact(text)}], "isError": err}
     if method == "ping":
         return {}
