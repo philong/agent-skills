@@ -1,13 +1,25 @@
 #!/usr/bin/env python3
-"""MCP stdio server exposing the youtube-transcript skill's transcript.sh as one tool: youtube_transcript."""
+"""MCP stdio server exposing the youtube-transcript skill's transcript.sh as two tools:
+youtube_transcript, and youtube_transcript_read to page through transcripts too long for one result."""
+import atexit
 import json
 import os
+import re
+import shutil
 import signal
 import subprocess
 import sys
+import tempfile
 
 SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "transcript.sh")
 TIMEOUT = 180
+# Longest text one result may carry; MCP clients truncate or reject larger results.
+MAX_CHARS = int(os.environ.get("YT_TRANSCRIPT_MAX_CHARS") or 50000)
+
+# Transcripts over MAX_CHARS are saved here until the server exits, keyed by (video, lang);
+# youtube_transcript_read serves only these files.
+spill_dir = None
+spilled = {}
 
 TOOL = {
     "name": "youtube_transcript",
@@ -16,7 +28,9 @@ TOOL = {
         "The header says the source: manual subtitles are reliable; auto-generated or machine-translated "
         "tracks are not what was said verbatim, so tell the user. Fetch the original language (default) "
         "and translate yourself rather than asking for YouTube's translation. Fetch one video at a time. "
-        "When quoting, link https://youtu.be/<id>?t=<seconds>."
+        "When quoting, link https://youtu.be/<id>?t=<seconds>. A transcript too long for one result is "
+        "saved to a file and returned in pages: page on with youtube_transcript_read, or read/grep the "
+        "file directly if you have file access."
     ),
     "inputSchema": {
         "type": "object",
@@ -26,6 +40,22 @@ TOOL = {
                                                       "only when the user explicitly wants that track"},
         },
         "required": ["url"],
+    },
+}
+
+READ_TOOL = {
+    "name": "youtube_transcript_read",
+    "description": "Read lines of a long transcript that youtube_transcript saved to a file.",
+    "inputSchema": {
+        "type": "object",
+        "properties": {
+            "video": {"type": "string", "description": "the video id (or url) passed to youtube_transcript"},
+            "lang": {"type": "string", "description": "the lang passed to youtube_transcript (default 'orig')"},
+            "offset": {"type": "integer", "minimum": 1, "description": "first line to read (default 1)"},
+            "limit": {"type": "integer", "minimum": 1,
+                      "description": "maximum number of lines (default: as many as fit in one result)"},
+        },
+        "required": ["video"],
     },
 }
 
@@ -71,7 +101,74 @@ def call(args):
         return f"error: timed out after {TIMEOUT} s", True
     if p.returncode != 0:
         return (err or out or f"exit {p.returncode}").strip(), True
-    return out, False
+    if len(out) <= MAX_CHARS:
+        return out, False
+    return spill(video_id(url), lang, out), False
+
+
+def video_id(url):
+    """The 11-character id in a YouTube link, or the input itself if none is found."""
+    m = (re.search(r"(?:[?&]v=|youtu\.be/|/(?:shorts|embed|live|v)/)([\w-]{11})(?![\w-])", url)
+         or re.fullmatch(r"([\w-]{11})", url))
+    return m.group(1) if m else url
+
+
+def spill(video, lang, text):
+    global spill_dir
+    if spill_dir is None:
+        spill_dir = tempfile.mkdtemp(prefix="youtube-transcript-")
+        atexit.register(shutil.rmtree, spill_dir, True)
+    path = spilled.get((video, lang))
+    if path is None:  # a refetch overwrites the earlier file
+        prefix = f"{video}.{lang}." if re.fullmatch(r"[\w-]{11}", video) else None
+        fd, path = tempfile.mkstemp(prefix=prefix, suffix=".txt", dir=spill_dir)
+        os.close(fd)
+        spilled[video, lang] = path
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(text)
+    return page(video, lang, text.splitlines(), 1, None,
+                f"Transcript too long for one result ({len(text)} chars); saved to {path}.")
+
+
+def page(video, lang, lines, offset, limit, note=""):
+    """Lines offset.. of a spilled transcript, as many as fit in MAX_CHARS, between a note and a footer."""
+    head = f"{note}\n" if note else ""
+    budget = MAX_CHARS - len(head) - 200  # room for the footer
+    end = len(lines) if limit is None else min(len(lines), offset - 1 + limit)
+    body, i = [], offset - 1
+    while i < end and (not body or budget >= len(lines[i]) + 1):
+        body.append(lines[i])
+        budget -= len(lines[i]) + 1
+        i += 1
+    foot = f"[lines {offset}-{i} of {len(lines)}"
+    if i < len(lines):
+        foot += f"; continue with youtube_transcript_read video={video}"
+        foot += f" lang={lang}" if lang != "orig" else ""
+        foot += f" offset={i + 1}"
+    foot += "]" if i < len(lines) else "; end]"
+    return head + "\n".join(body) + "\n" + foot
+
+
+def read(args):
+    if not isinstance(args, dict):
+        return "error: arguments must be an object", True
+    video, lang = args.get("video"), args.get("lang") or "orig"
+    offset, limit = args.get("offset", 1), args.get("limit")
+    if not isinstance(video, str) or not isinstance(lang, str):
+        return "error: video and lang must be strings", True
+    video, lang = video_id(video.strip()), lang.strip() or "orig"
+    path = spilled.get((video, lang))
+    if path is None:
+        saved = ", ".join(f"{v} (lang {l})" for v, l in spilled) or "none"
+        return f"error: no saved transcript for {video} (lang {lang}) in this session; saved: {saved}", True
+    for name, v in (("offset", offset), ("limit", limit)):
+        if v is not None and (type(v) is not int or v < 1):
+            return f"error: {name} must be a positive integer", True
+    with open(path, encoding="utf-8") as f:
+        lines = f.read().splitlines()
+    if offset > len(lines):
+        return f"error: offset {offset} is past the end ({len(lines)} lines)", True
+    return page(video, lang, lines, offset, limit), False
 
 
 def handle(method, params):
@@ -80,11 +177,12 @@ def handle(method, params):
                 "capabilities": {"tools": {}},
                 "serverInfo": {"name": "youtube-transcript", "version": "1.0"}}
     if method == "tools/list":
-        return {"tools": [TOOL]}
+        return {"tools": [TOOL, READ_TOOL]}
     if method == "tools/call":
-        if params.get("name") != TOOL["name"]:
+        tools = {TOOL["name"]: call, READ_TOOL["name"]: read}
+        if params.get("name") not in tools:
             raise RpcError(-32602, "unknown tool")
-        text, err = call(params.get("arguments") or {})
+        text, err = tools[params["name"]](params.get("arguments") or {})
         return {"content": [{"type": "text", "text": text}], "isError": err}
     if method == "ping":
         return {}
@@ -92,6 +190,8 @@ def handle(method, params):
 
 
 def main():
+    # Exit through atexit on SIGTERM too, so spilled transcripts are deleted.
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     for line in sys.stdin:
         try:
             req = json.loads(line)
