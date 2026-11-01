@@ -50,13 +50,18 @@ done
 
 # --ignore-no-formats-error: if the JS challenges can't be solved, format
 # extraction fails but the subtitle tracks are usually still available.
-common=(-q --no-warnings --skip-download --ignore-no-formats-error
+common=(-q --skip-download --ignore-no-formats-error
   ${js_args[@]+"${js_args[@]}"} ${cookie_args[@]+"${cookie_args[@]}"} "$@")
 
 # 1. Extract metadata once and pick the track.
 # --no-playlist: watch?v=X&list=Y fetches only X. --flat-playlist: a playlist
 # URL lists its entries without extracting every video.
-yt-dlp "${common[@]}" --no-playlist --flat-playlist -J -- "$url" > "$dir/info.json"
+# Warnings are kept in extract.log: a bot check can show up only as a warning,
+# with stub metadata like a missing video.
+if ! yt-dlp "${common[@]}" --no-playlist --flat-playlist -J -- "$url" > "$dir/info.json" 2> "$dir/extract.log"; then
+  grep -v '^WARNING:' "$dir/extract.log" >&2 || true
+  exit 1
+fi
 
 if [[ $(jq -r '._type // "video"' "$dir/info.json") == playlist ]]; then
   jq -r '"This is a playlist (\(.title // "untitled"), \(.entries | length) videos), not a video. Pass a single video URL, e.g.:",
@@ -117,7 +122,13 @@ case $kind in
     availability=$(jq -r '.availability // "unknown"' "$dir/info.json")
     formats=$(jq -r '.formats // [] | length' "$dir/info.json")
     live_status=$(jq -r '.live_status // "not_live"' "$dir/info.json")
-    if [[ $live_status == is_live ]]; then
+    if grep -q "confirm you.re not a bot" "$dir/extract.log"; then
+      if [[ -f $cookies ]]; then
+        echo "YouTube says \"Sign in to confirm you're not a bot\": the session in $cookies has expired. Re-export cookies from a logged-in browser session." >&2
+      else
+        echo "YouTube says \"Sign in to confirm you're not a bot\", and there is no cookie file. Export cookies from a logged-in browser session to $cookies." >&2
+      fi
+    elif [[ $live_status == is_live ]]; then
       echo "No captions: the video is a live stream. Captions only become available after the stream ends (24/7 streams never end)." >&2
     elif [[ $live_status == is_upcoming ]]; then
       echo "No captions: the video is an upcoming premiere or stream that hasn't started yet." >&2
@@ -142,7 +153,7 @@ esac
 # 2. Download only the chosen track, reusing the extracted metadata.
 sub_flag=--write-subs
 [[ $kind == manual ]] || sub_flag=--write-auto-subs
-yt-dlp "${common[@]}" --load-info-json "$dir/info.json" "$sub_flag" \
+yt-dlp "${common[@]}" --no-warnings --load-info-json "$dir/info.json" "$sub_flag" \
   --sub-langs "$track" --sub-format json3 -o "$dir/sub" >&2
 
 file=$(find "$dir" -name 'sub.*.json3' | head -n1)
