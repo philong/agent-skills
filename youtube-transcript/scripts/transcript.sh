@@ -96,7 +96,12 @@ if ! selection=$(jq -r --arg want "$lang" '
   | ($auto | map(select(endswith("-orig")) | rtrimstr("-orig"))) as $origs
   | ((($audio | values | split("-")[0]) as $base
        | $origs | map(select(split("-")[0] == $base)) | sort_by(. != $audio) | first)
-     // $origs[0] // .language // "-") as $orig
+     // $origs[0] // .language // "-") as $orig0
+  # .language often carries a region (fr-FR) that the tracks lack (fr):
+  # fall back to the base code when only it has tracks.
+  | def avail($x): best($x) or ($auto | index($x + "-orig")) or ($auto | index($x));
+  ($orig0 | split("-")[0]) as $obase
+  | (if (avail($orig0) | not) and avail($obase) then $obase else $orig0 end) as $orig
   | (if $want == "orig" then $orig else $want end) as $t
   | if ($manual + $auto | length) == 0 then "none - \($orig) -"
     elif $t == "-" and ($manual | length) > 0 then
