@@ -78,7 +78,10 @@ def fetch(url, lang, extra, tmp):
     # Warnings are kept: a bot check can show up only as a warning, with stub metadata.
     info_path = os.path.join(tmp, "info.json")
     out, warnings = ytdlp(common + ["--no-playlist", "--flat-playlist", "-J", "--", url])
-    info = json.loads(out or "null")
+    try:
+        info = json.loads(out or "null")
+    except ValueError:
+        info = None
     if not isinstance(info, dict):
         raise Fail("yt-dlp returned no metadata for this URL.")
     if info.get("_type") == "playlist":
@@ -106,7 +109,7 @@ def fetch(url, lang, extra, tmp):
         path = download(common, info_path, kind, track, tmp, convert=True)
         ext = "srt"
     with open(path, "rb") as f:
-        cues = parse(ext, f.read())
+        cues = parse(ext, f.read(), auto=kind != "manual")
 
     code = track[:-5] if kind in ("auto", "dubbed") and track.endswith("-orig") else track
     if kind == "manual" and info.get("extractor_key") == "Youtube":
@@ -355,14 +358,18 @@ def none(info, bot=None):
                "or yt-dlp doesn't extract this site's captions.")
 
 
-def parse(ext, data):
-    """[(start seconds, text)] in time order, one entry per non-empty caption."""
+def parse(ext, data, auto=False):
+    """[(start seconds, text)] in time order, one entry per non-empty caption.
+    auto: the track is speech recognition (see parse_cues)."""
     text = data.decode("utf-8-sig", errors="replace")
     if ext == "json3":
-        cues = [((e.get("tStartMs") or 0) / 1000, "".join(s.get("utf8", "") for s in e["segs"]))
-                for e in json.loads(text).get("events") or [] if e.get("segs")]
+        try:
+            cues = [((e.get("tStartMs") or 0) / 1000, "".join(s.get("utf8", "") for s in e["segs"]))
+                    for e in json.loads(text).get("events") or [] if e.get("segs")]
+        except (ValueError, AttributeError, TypeError) as e:
+            raise Fail(f"Could not parse the captions: {e}")
     elif ext in ("vtt", "srt"):
-        cues = parse_cues(text)
+        cues = parse_cues(text, auto)
     elif ext in ("ass", "ssa"):
         cues = parse_ass(text)
     else:
@@ -381,9 +388,11 @@ def clock(t):
     return sum(float(p) * 60 ** i for i, p in enumerate(reversed(parts)))
 
 
-def parse_cues(text):
-    """WebVTT and SRT cues, each cue's lines joined by newlines. Lines repeated from the
-    previous cue are dropped: roll-up captions repeat the last line in each cue."""
+def parse_cues(text, auto=False):
+    """WebVTT and SRT cues, each cue's lines joined by newlines. Roll-up captions repeat
+    the previous cue's last lines at the top of each cue; those are dropped. Auto-generated
+    tracks also have cues that only repeat, so there any line of the previous cue is dropped;
+    elsewhere a cue that repeats the previous one whole is kept: it was said twice."""
     # Line by line rather than by blank-line-separated blocks: some sites omit the blank
     # line or fill it with non-breaking spaces. A cue's text runs from its timing line
     # to the next blank or timing line; text outside cues (header, NOTE, STYLE) is skipped.
@@ -396,13 +405,20 @@ def parse_cues(text):
             timed.append([clock(m.group(1)), []])
             reading = True
         elif not line.strip():
-            reading = False
+            # A whitespace-only line opening a cue is padding (YouTube), not the cue's end.
+            if line == "" or timed and timed[-1][1]:
+                reading = False
         elif reading:
             timed[-1][1].append(line)
     cues, prev = [], []
     for start, lines in timed:
         body = [l for l in map(clean, lines) if l]
-        cues.append((start, "\n".join(l for l in body if l not in prev)))
+        if auto:
+            kept = [l for l in body if l not in prev]
+        else:
+            n = next((n for n in range(len(body) - 1, 0, -1) if prev[-n:] == body[:n]), 0)
+            kept = body[n:]
+        cues.append((start, "\n".join(kept)))
         prev = body
     return cues
 
@@ -410,7 +426,9 @@ def parse_cues(text):
 def clean(line):
     """Caption text without markup: a WebVTT voice span becomes "Name: "."""
     line = re.sub(r"<v(?:\.[\w.-]+)?\s+([^>]+)>", r"\1: ", line)
-    line = re.sub(r"<[^>]*>|\{\\[^}]*\}", "", line)
+    # Only caption tags and inline timestamps: other "<...>" is text ("a < b and c > d").
+    line = re.sub(r"</?(?:c|i|b|u|s|v|lang|ruby|rt|font|span|br)\b[^>]*>|<\d+:\d\d[^>]*>|\{\\[^}]*\}",
+                  "", line, flags=re.I)
     return html.unescape(line).strip()
 
 

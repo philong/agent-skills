@@ -23,6 +23,9 @@ CACHE_DIR = os.environ.get("VIDEO_TRANSCRIPT_CACHE_DIR") or os.path.join(
 # Files older than this are refetched instead of served, and deleted on the next fetch.
 CACHE_TTL = float(os.environ.get("VIDEO_TRANSCRIPT_CACHE_DAYS") or 7) * 86400
 
+# The names of cache_path() and of save()'s temp files.
+OWN = re.compile(r"[0-9a-f]{24}\.[\w-]+\.txt|\..*\.tmp")
+
 TOOL = {
     "name": "video_transcript",
     "description": (
@@ -187,7 +190,8 @@ def save(path, text):
 
 
 def prune():
-    """Delete cached transcripts (and leftover temp files) older than CACHE_TTL."""
+    """Delete cached transcripts (and leftover temp files) older than CACHE_TTL.
+    Only files named as this server names them: the directory may hold other files."""
     cutoff = time.time() - CACHE_TTL
     try:
         entries = list(os.scandir(CACHE_DIR))
@@ -195,7 +199,7 @@ def prune():
         return
     for e in entries:
         try:
-            if e.is_file(follow_symlinks=False) and e.stat(follow_symlinks=False).st_mtime < cutoff:
+            if OWN.fullmatch(e.name) and e.is_file(follow_symlinks=False) and e.stat(follow_symlinks=False).st_mtime < cutoff:
                 os.unlink(e.path)
         except OSError:
             pass
