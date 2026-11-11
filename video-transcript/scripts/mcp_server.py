@@ -1,6 +1,20 @@
 #!/usr/bin/env python3
 """MCP stdio server exposing the video-transcript skill's video-transcript as one tool, video_transcript,
-which also pages through and searches transcripts too long for one result."""
+for MCP clients that can't run the script themselves (no shell). It also caches transcripts and pages
+through and searches those too long for one result.
+
+Register it with its absolute path, e.g. in Claude Desktop's claude_desktop_config.json:
+
+    {"mcpServers": {"video-transcript": {"command": "/path/to/video-transcript/scripts/mcp_server.py"}}}
+
+or in Claude Code: claude mcp add video-transcript -- /path/to/video-transcript/scripts/mcp_server.py
+
+Settings (environment variables):
+    VIDEO_TRANSCRIPT_MAX_CHARS   longest text one result may carry (default 50000)
+    VIDEO_TRANSCRIPT_CACHE_DIR   cache directory (default $XDG_CACHE_HOME/video-transcript or ~/.cache/video-transcript)
+    VIDEO_TRANSCRIPT_CACHE_DAYS  days a cached transcript is served before being refetched (default 7)
+The video-transcript script's own settings (VIDEO_TRANSCRIPT_COOKIES) apply too.
+"""
 import hashlib
 import json
 import os

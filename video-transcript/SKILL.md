@@ -45,7 +45,3 @@ Mention the source to the user whenever it isn't manual subtitles.
 - "Sign in to confirm you're not a bot" (YouTube): there are no YouTube cookies, or their session was rotated. Tell the user to re-export youtube.com cookies from a private window (log in, export, close the window immediately) into a `.txt` file in `~/.config/video-transcript/` (e.g. `youtube.txt`, `chmod 600`). Don't retry until they have.
 - Geo-restriction ("not available in your country"): tell the user; retrying won't help.
 - HTTP 429: the site is rate-limiting. Wait about a minute and retry once; don't loop. If it fails again, tell the user to try later.
-
-## MCP server
-
-`scripts/mcp_server.py` is an MCP stdio server exposing the script as one tool, `video_transcript`, which caches transcripts (`~/.cache/video-transcript`, 7 days) and pages or searches those too long for one result. Settings: `VIDEO_TRANSCRIPT_MAX_CHARS`, `VIDEO_TRANSCRIPT_CACHE_DIR`, `VIDEO_TRANSCRIPT_CACHE_DAYS`.
