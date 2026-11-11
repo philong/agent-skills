@@ -8,7 +8,7 @@ description: Fetch a video's captions/subtitles as timestamped text from YouTube
 Run the bundled script (located in `scripts/` relative to this skill directory) and save the output to a unique temporary file (your session's scratchpad directory if you have one, else `mktemp`; not a fixed `/tmp` name, which concurrent sessions would overwrite):
 
 ```bash
-out=$(mktemp) && <skill_dir>/scripts/transcript.py "<url>" [lang|orig] [extra yt-dlp args...] > "$out"; echo "$out"
+out=$(mktemp) && <skill_dir>/scripts/video-transcript "<url>" [lang|orig] [extra yt-dlp args...] > "$out"; echo "$out"
 ```
 
 - `lang` defaults to `orig`: the language spoken in the video. Fetch the original even when the user wants another language, and translate it yourself; machine-translated caption tracks are poor.

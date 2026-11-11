@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Usage: transcript.py <video-url> [lang|orig] [extra yt-dlp args...]
+"""Usage: video-transcript <video-url> [lang|orig] [extra yt-dlp args...]
 
 Fetches a video's captions from any site yt-dlp supports. lang defaults to "orig": the
 language spoken in the video. Prints a header describing the track, then one "[m:ss] text"

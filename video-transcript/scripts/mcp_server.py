@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""MCP stdio server exposing the video-transcript skill's transcript.py as one tool, video_transcript,
+"""MCP stdio server exposing the video-transcript skill's video-transcript as one tool, video_transcript,
 which also pages through and searches transcripts too long for one result."""
 import hashlib
 import json
@@ -11,7 +11,7 @@ import sys
 import tempfile
 import time
 
-SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "transcript.py")
+SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "video-transcript")
 TIMEOUT = 180
 # Longest text one result may carry; MCP clients truncate or reject larger results.
 MAX_CHARS = int(os.environ.get("VIDEO_TRANSCRIPT_MAX_CHARS") or 50000)
@@ -90,7 +90,7 @@ def call(args):
     if pattern is not None and not isinstance(pattern, str):
         return "error: pattern must be a string", True
     url, lang = url.strip(), lang.strip() or "orig"
-    # transcript.py would forward a dash-led second argument to yt-dlp as options.
+    # video-transcript would forward a dash-led second argument to yt-dlp as options.
     if lang.startswith("-") or not re.fullmatch(r"[\w-]+", lang):
         return f"error: invalid language code: {lang}", True
     for name, v in (("offset", offset), ("limit", limit)):
@@ -126,7 +126,7 @@ def load(url, lang, refresh):
         except OSError:
             pass
     # Own process group so a timeout can stop yt-dlp too; SIGTERM (not SIGKILL)
-    # lets transcript.py delete its private cookie copy.
+    # lets video-transcript delete its private cookie copy.
     p = subprocess.Popen([SCRIPT, url, lang], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                          stderr=subprocess.PIPE, encoding="utf-8", errors="replace",
                          start_new_session=True)
