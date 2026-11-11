@@ -1,6 +1,6 @@
 ---
 name: video-transcript
-description: Fetch a video's captions/subtitles as timestamped text from any site yt-dlp supports (Vimeo, TED, Dailymotion, PeerTube, broadcaster and news sites, pages with embedded video, ...). Use when the user shares a video link and wants it summarized, quoted, searched, or translated, or asks what a video says. For YouTube links, prefer the youtube-transcript skill if it is installed.
+description: Fetch a video's captions/subtitles as timestamped text from YouTube and any other site yt-dlp supports (Vimeo, TED, Dailymotion, PeerTube, broadcaster and news sites, pages with embedded video, ...). Use when the user shares a video link and wants it summarized, quoted, searched, or translated, or asks what a video says.
 ---
 
 # Video transcript

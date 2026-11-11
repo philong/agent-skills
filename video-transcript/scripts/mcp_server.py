@@ -29,8 +29,8 @@ OWN = re.compile(r"[0-9a-f]{24}\.[\w-]+\.txt|\..*\.tmp")
 TOOL = {
     "name": "video_transcript",
     "description": (
-        "Fetch a video's captions as timestamped text ('[m:ss] text' lines after a header line) from any "
-        "site yt-dlp supports (Vimeo, TED, Dailymotion, PeerTube, news and broadcaster sites, ...). "
+        "Fetch a video's captions as timestamped text ('[m:ss] text' lines after a header line) from YouTube and any "
+        "other site yt-dlp supports (Vimeo, TED, Dailymotion, PeerTube, news and broadcaster sites, ...). "
         "Most sites only have captions on some videos, and many have none. "
         "The header says the source: manual subtitles are reliable; auto-generated or machine-translated "
         "tracks are not what was said verbatim, so tell the user. Fetch the original language (default) "
