@@ -4,12 +4,15 @@ import sys
 import re
 import argparse
 
-# Add shared directory to path to import subtitle_utils
-sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "shared")))
+# Prefer bundled subtitle_utils (standalone installs) and fall back to repo shared/
+_script_dir = os.path.dirname(os.path.abspath(__file__))
+for _p in (_script_dir, os.path.abspath(os.path.join(_script_dir, "..", "..", "shared"))):
+    if _p not in sys.path:
+        sys.path.append(_p)
 try:
     import subtitle_utils
 except ImportError:
-    print("ERROR: Could not import shared subtitle_utils. Ensure it is at '../../shared/subtitle_utils.py' relative to this script.", file=sys.stderr)
+    print("ERROR: Could not import subtitle_utils.", file=sys.stderr)
     sys.exit(1)
 
 

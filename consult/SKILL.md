@@ -60,5 +60,6 @@ a foreground call with the default timeout will be killed mid-consult.
 - Read-only by design: The advisor is instructed not to edit files. You own all edits.
 - Use `@path` refs instead of big inputs.
 - Backends: `gemini` needs the `agy` CLI, `claude` needs the `claude` CLI. If one is missing (exit 127), retry with the other via `--model`.
+- Requires `consult-gemini` and/or `consult-claude` (sibling skills in this repo) to be installed alongside `consult` or available on `PATH`.
 - Env overrides: `GEMINI_ADVISOR_MODEL`; `CLAUDE_ADVISOR_MODEL` (default `opus`), `CLAUDE_ADVISOR_TOOLS` (default `Read,Grep,Glob,WebFetch,WebSearch`), `CLAUDE_ADVISOR_MAX_TURNS` (default 40).
 - A local model under-triggers skills. If you want a consult, just run `consult` directly.
