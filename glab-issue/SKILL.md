@@ -1,6 +1,6 @@
 ---
 name: glab-issue
-description: Fetching and Analyzing GitLab Issues. Use this skill when the user wants to look at, analyze, understand, or investigate a GitLab issue. Triggers on `/glab-issue <issue-number>`.
+description: Fetching and Analyzing GitLab Issues. Use this skill when the user wants to look at, analyze, understand, or investigate a GitLab issue. Triggers on `/glab-issue [issue-number]`.
 ---
 
 # Analyze GitLab Issue
@@ -9,6 +9,8 @@ description: Fetching and Analyzing GitLab Issues. Use this skill when the user 
 Use the `glab` CLI (installed & configured; ≠ `gh`, don't assume `gh` flags work).
 
 ## Gather
+
+No issue number given → run `glab mr view` (no arg = MR of current branch) and check if it references any issue number. If not, inform the user you're falling back to `/glab-mr` and switch to that skill.
 
 1. Issue + discussion: `glab issue view <issue> --comments --output text -P 999`
 2. Mentioned MRs:
