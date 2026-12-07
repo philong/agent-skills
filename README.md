@@ -27,6 +27,7 @@ npx skills add philong/agent-skills --skill <name>
 - `i-have-adhd` — Shape responses for ADHD-friendly actionability.
 - `ketch` — Web search, URL scraping, public-code search, and library docs via `ketch`.
 - `resolving-merge-conflicts` — Resolve in-progress git merge/rebase conflicts.
+- `review-code` — Comprehensive code review (security, performance, quality, architecture, tests). Adapted from the [GitHub Docs "Review code" prompt](https://github.com/github/docs/blob/main/content/copilot/tutorials/customization-library/prompt-files/review-code.md) (CC BY 4.0).
 - `subfpsfix` — Detect and fix FPS-related timing drift in SRT subtitles.
 - `subrename` — Rename SRT subtitle files to match MKV video files.
 - `subresync` — Resync SRT subtitle timings with iterative offset adjustments.
