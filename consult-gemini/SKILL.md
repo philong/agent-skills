@@ -56,7 +56,7 @@ a foreground call with the default timeout will be killed mid-consult.
 
 | Var                    | Default                  | Use              |
 | ---------------------- | ------------------------ | ---------------- |
-| `GEMINI_ADVISOR_MODEL` | `Gemini 3.8 Flash (High)` | pick agy model   |
+| `GEMINI_ADVISOR_MODEL` | `gemini-4-neon-high`     | pick agy model   |
 
 ## Notes
 
