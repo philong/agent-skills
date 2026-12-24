@@ -38,4 +38,5 @@ Script is located in `scripts/` directory relative to this skill directory.
 
 - The script does not search recursively; it only processes files directly in the directory it is run in.
 - The appended locale defaults to `fr`, but can be changed by providing a `--lang` argument (e.g., `--lang en`). To add no language suffix, use `--lang ""`.
-- It handles renaming safety gracefully by logging any files it cannot match.
+- It never overwrites a file. If several `.srt` files match one episode (e.g. English and French), or the new name is already taken, it renames none of them, prints an error, and exits with status 1. Ask the user which file to use, or move the other languages out of the directory and run it once per language with `--lang`.
+- It logs any files it cannot match.
