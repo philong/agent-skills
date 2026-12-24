@@ -24,7 +24,7 @@ npx skills add philong/agent-skills --skill <name>
 - `dependency-updates` — Update and upgrade project dependencies.
 - `glab-issue` — Fetch and analyze GitLab issues.
 - `glab-mr` — Review and analyze GitLab merge requests. Adapted from [Cline's PR review workflow](https://github.com/cline/cline/blob/main/.clinerules/workflows/pr-review.md) (Apache 2.0).
-- `i-have-adhd` — Shape responses for ADHD-friendly actionability.
+- `i-have-adhd` — Shape responses for ADHD-friendly actionability. Rules copied from the "Output style" snippet in [ayghri/i-have-adhd](https://github.com/ayghri/i-have-adhd/blob/main/INSTALL.md) (MIT).
 - `ketch` — Web search, URL scraping, public-code search, and library docs via `ketch`.
 - `resolving-merge-conflicts` — Resolve in-progress git merge/rebase conflicts.
 - `review-code` — Comprehensive code review (security, performance, quality, architecture, tests). Adapted from the [GitHub Docs "Review code" prompt](https://github.com/github/docs/blob/main/content/copilot/tutorials/customization-library/prompt-files/review-code.md) (CC BY 4.0).
