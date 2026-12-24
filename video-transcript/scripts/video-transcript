@@ -91,16 +91,35 @@ def fetch(url, lang, extra, tmp):
         lines += [f"  {e.get('url') or e.get('webpage_url') or e.get('id')}  {e.get('title') or ''}".rstrip()
                   for e in entries[:5] if isinstance(e, dict)]
         raise Fail("\n".join(lines))
-    with open(info_path, "w", encoding="utf-8") as f:
-        f.write(out)
 
     bot = None
     if re.search(r"confirm you.re not a bot", warnings):
         bot = bot_check(cookies, owners)
     kind, track, orig = pick(info, lang, bot)
+    formats = info["subtitles" if kind == "manual" else "automatic_captions"][track]
+    # YouTube labels some auto tracks with a variant (variant=gemini) in the caption URL.
+    variant = next((m.group(1) for f in formats if "/api/timedtext" in (f.get("url") or "")
+                    and (m := re.search(r"[?&]variant=([^&]+)", f["url"]))), None)
+    with open(info_path, "w", encoding="utf-8") as f:
+        json.dump(info, f)
 
     # 2. Download only the chosen track, reusing the extracted metadata.
-    path = download(common, info_path, kind, track, tmp, convert=False)
+    try:
+        path = download(common, info_path, kind, track, tmp, convert=False)
+    except Fail as e:
+        # YouTube may serve a variant empty; without that (unsigned) parameter the same URL
+        # returns the regular track. Other errors (HTTP 429) must not trigger a second request.
+        if not variant or "Did not get any data blocks" not in str(e):
+            raise
+        variant = None
+        for f in formats:
+            if f.get("url"):
+                f["url"] = re.sub(r"(?<=[?&])variant=[^&]*(?:&|$)", "", f["url"])
+        with open(info_path, "w", encoding="utf-8") as f:
+            json.dump(info, f)
+        for leftover in glob.glob(os.path.join(glob.escape(tmp), "sub.*")):
+            os.unlink(leftover)
+        path = download(common, info_path, kind, track, tmp, convert=False)
     ext = path.rsplit(".", 1)[-1].lower()
     if ext not in PARSED:
         if not shutil.which("ffmpeg"):
@@ -124,6 +143,8 @@ def fetch(url, lang, extra, tmp):
         desc = f"auto-generated from AI-dubbed audio; original language: {orig}"
     else:
         desc = f"machine-translated from {orig} auto-captions"
+    if variant:
+        desc += f"; variant: {variant}"
     lines = [f"[Transcript language: {code} — {desc}]", ""]
     lines += [f"[{stamp(s)}] {t}" for s, t in cues]
     if len(lines) == 2:
