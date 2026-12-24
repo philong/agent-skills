@@ -5,7 +5,7 @@ description: >-
   Invoke the advisor when defining system architecture, resolving multi-file dependency conflicts,
   shifting design patterns, subtle bugs (races, ordering, lifecycle),
   security review, cross-file reasoning, or sanity-checking a risky plan before editing.
-  Read-only — never changes files; prints analysis to stdout.
+  Advice only — told not to change files (enforced by a tool allowlist for Claude, by prompt only for Gemini); prints analysis to stdout.
 license: MIT
 metadata:
   role: advisor
@@ -16,7 +16,7 @@ metadata:
 
 You do the normal work. When something needs deeper reasoning,
 shell out to the frontier model for advice and read the answer.
-The advisor is pre-configured with read-only permissions.
+The advisor is told not to change anything. Only the Claude backend enforces it, with a tool allowlist; Gemini relies on the prompt.
 
 ## Use it for
 

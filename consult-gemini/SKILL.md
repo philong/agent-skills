@@ -5,7 +5,7 @@ description: >-
   Invoke the advisor when defining system architecture, resolving multi-file dependency conflicts,
   shifting design patterns, subtle bugs (races, ordering, lifecycle),
   security review, cross-file reasoning, or sanity-checking a risky plan before editing.
-  Read-only — never changes files; prints analysis to stdout.
+  Advice only — told not to change files (by prompt, not enforced); prints analysis to stdout.
 license: MIT
 metadata:
   role: advisor
@@ -16,7 +16,7 @@ metadata:
 
 You do the normal work. When something needs deeper reasoning,
 shell out to Gemini (via the Google Antigravity CLI, `agy`) for advice and read the answer.
-The advisor is pre-configured with read-only permissions (instructed via prompt; not tool-enforced).
+The advisor is told by its prompt not to change anything, but no tool restriction enforces it.
 
 ## Use it for
 
