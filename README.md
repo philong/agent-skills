@@ -43,7 +43,7 @@ Install only what the skills you use need:
 | `consult-gemini` | [`agy`](https://antigravity.google) (Antigravity CLI) |
 | `dependency-updates` | your project's package manager |
 | `glab-issue`, `glab-mr` | [`glab`](https://gitlab.com/gitlab-org/cli), authenticated |
-| `ketch` | [`ketch`](https://github.com/1broseidon/ketch) |
+| `ketch` | [`ketch`](https://github.com/1broseidon/ketch); `jq` for Reddit threads |
 | `subfpsfix`, `subrename`, `subresync` | `python3` |
 | `video-transcript` | `python3`, [`yt-dlp`](https://github.com/yt-dlp/yt-dlp) |
 

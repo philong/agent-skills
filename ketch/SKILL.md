@@ -24,7 +24,9 @@ ketch scrape <url> --max-chars 6000 --trim
 
 # Reddit threads: **always** fetch the raw JSON. The regular URL looks fine but can silently leave out the comments
 # Blocked or "Prove your humanity" → ketch needs logged-in Reddit cookies (`cookie_file` in `ketch config`)
-ketch scrape <reddit_url>.json --raw
+# jq keeps the post, then each comment as [depth] author (score): text; without jq, drop the pipe
+ketch scrape <reddit_url>.json --raw | jq -r '.. | objects | select(.kind == "t3" or .kind == "t1") | .data |
+  if .title then "# \(.title)\n\(.author) (\(.score)) \(.url)\n\(.selftext)\n" else "[\(.depth)] \(.author) (\(.score)): \(.body)\n" end'
 
 # search + read top hits in one shot (the cap is per page)
 ketch search "<query>" --scrape --limit 3 --max-chars 6000 --trim
