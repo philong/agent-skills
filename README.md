@@ -25,7 +25,7 @@ npx skills add philong/agent-skills --skill <name>
 - `glab-issue` — Fetch and analyze GitLab issues.
 - `glab-mr` — Review and analyze GitLab merge requests. Adapted from [Cline's PR review workflow](https://github.com/cline/cline/blob/main/.clinerules/workflows/pr-review.md) (Apache 2.0).
 - `i-have-adhd` — Shape responses for ADHD-friendly actionability. Rules copied from the "Output style" snippet in [ayghri/i-have-adhd](https://github.com/ayghri/i-have-adhd/blob/main/INSTALL.md) (MIT).
-- `ketch` — Web search, URL scraping, public-code search, and library docs via `ketch`.
+- `ketch` — Web search, URL scraping, public-code search, and library docs via `ketch`. A short cheat sheet; for the full research guide, use [ketch's own skill](https://github.com/1broseidon/ketch/tree/main/skills/ketch) instead (same name, so install only one).
 - `resolving-merge-conflicts` — Resolve in-progress git merge/rebase conflicts. Copied from [mattpocock/skills](https://github.com/mattpocock/skills) (MIT), where it has since been removed; set to manual invocation only.
 - `review-code` — Comprehensive code review (security, performance, quality, architecture, tests). Adapted from the [GitHub Docs "Review code" prompt](https://github.com/github/docs/blob/main/content/copilot/tutorials/customization-library/prompt-files/review-code.md) (CC BY 4.0).
 - `subfpsfix` — Detect and fix FPS-related timing drift in SRT subtitles.
