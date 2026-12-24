@@ -22,8 +22,8 @@ ketch search "<query>" --minimal --limit 20
 # URL → text, capped: an uncapped page can cost ~25k tokens
 ketch scrape <url> --max-chars 6000 --trim
 
-# In case of Reddit, **always** fetch raw JSON
-# **Never** attempt regular Reddit URL. Otherwise, you'll get cookie consent text instead of actual content
+# Reddit threads: **always** fetch the raw JSON. The regular URL looks fine but can silently leave out the comments
+# Blocked or "Prove your humanity" → ketch needs logged-in Reddit cookies (`cookie_file` in `ketch config`)
 ketch scrape <reddit_url>.json --raw
 
 # search + read top hits in one shot (the cap is per page)
